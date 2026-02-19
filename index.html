@@ -1,1782 +1,823 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Derby Tycoon: Syndicate</title>
-    <style>
-        :root {
-            --grass-color: #1b261b;
-            --ui-bg: #0d0d0d;
-            --ui-card: #1a1a1a;
-            --ui-accent: #FFD700;
-            --neon-accent: #00f3ff;
-            --ruins-accent: #d2b48c;
-            --maya-accent: #ff9800;
-            --derby-accent: #e53935;
-            --text-color: #ECEFF1;
-            --danger-color: #ff5252;
-            --success-color: #69f0ae;
-            --rare-color: #b388ff;
-            --modal-overlay: rgba(0, 0, 0, 0.9);
-        }
-
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: #000;
-            color: var(--text-color);
-            margin: 0; padding: 0;
-            height: 100vh; width: 100vw;
-            overflow: hidden;
-            display: flex; justify-content: center;
-        }
-
-        #game-container {
-            width: 100%; max-width: 600px; height: 100%;
-            background-color: var(--ui-bg);
-            display: flex; flex-direction: column;
-            position: relative;
-        }
-
-        /* --- Header --- */
-        header {
-            background-color: #111; padding: 10px 15px;
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid #333; height: 60px; flex-shrink: 0; z-index: 10;
-        }
-
-        h1 { margin: 0; font-size: 1.1rem; color: var(--ui-accent); text-transform: uppercase; letter-spacing: 1px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-        
-        .wallet-display {
-            font-size: 0.95rem; font-weight: bold; color: var(--success-color);
-            background: rgba(255, 255, 255, 0.05); padding: 6px 12px;
-            border-radius: 20px; border: 1px solid rgba(105, 240, 174, 0.3);
-            min-width: 80px; text-align: center; white-space: nowrap;
-        }
-
-        /* --- Screens --- */
-        .screen { flex-grow: 1; display: none; flex-direction: column; overflow: hidden; position: relative; }
-        .screen.active { display: flex; animation: fadeIn 0.3s ease; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-        .scroll-area { flex-grow: 1; overflow-y: auto; padding: 15px; -webkit-overflow-scrolling: touch; }
-
-        /* --- Menu Screen --- */
-        #screen-menu { background: linear-gradient(135deg, #1a1a1a 0%, #000000 100%); }
-        .track-list { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
-        .track-card {
-            background: var(--ui-card); border: 1px solid #333; border-radius: 12px; padding: 15px;
-            cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 15px;
-        }
-        .track-card:hover { transform: translateY(-2px); border-color: var(--ui-accent); background: #222; }
-        .track-icon { font-size: 2.2rem; min-width: 45px; text-align: center; }
-        .track-info h3 { margin: 0 0 4px 0; color: #fff; font-size: 1.1rem; }
-        .track-info p { margin: 0; color: #888; font-size: 0.8rem; }
-        
-        .track-card.neon:hover { border-color: var(--neon-accent); box-shadow: 0 0 15px rgba(0, 243, 255, 0.2); }
-        .track-card.ruins:hover { border-color: var(--ruins-accent); box-shadow: 0 0 15px rgba(210, 180, 140, 0.2); }
-        .track-card.maya:hover { border-color: var(--maya-accent); box-shadow: 0 0 15px rgba(255, 152, 0, 0.2); }
-        .track-card.derby:hover { border-color: var(--derby-accent); box-shadow: 0 0 15px rgba(229, 57, 53, 0.2); }
-
-        /* --- Betting Screen --- */
-        .race-header { padding: 15px; background: var(--ui-bg); border-bottom: 1px solid #222; }
-        .race-program { display: flex; flex-direction: column; gap: 8px; padding-bottom: 90px; }
-
-        .horse-card {
-            background-color: var(--ui-card); padding: 10px; border-radius: 8px;
-            border-left: 5px solid transparent; display: flex; justify-content: space-between; align-items: center;
-            position: relative;
-        }
-        .partner-badge {
-            position: absolute; top: -5px; right: -5px; background: var(--ui-accent);
-            color: #000; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: bold;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.5); z-index: 2;
-        }
-
-        .horse-info { display: flex; align-items: center; gap: 10px; }
-        .horse-details { display: flex; flex-direction: column; }
-        .horse-name { font-weight: 600; font-size: 0.95rem; color: #fff; }
-        .horse-stats { font-size: 0.7rem; color: #757575; }
-        
-        .bet-interface { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-        .horse-odds { color: var(--ui-accent); font-weight: 700; font-family: monospace; font-size: 1rem; }
-        
-        .bet-input {
-            width: 80px; padding: 8px; background: #2C2C2C; border: 1px solid #424242;
-            color: white; border-radius: 6px; text-align: right; font-size: 16px; font-weight: bold;
-        }
-        .bet-input:focus { border-color: var(--ui-accent); outline: none; background: #333; }
-
-        /* --- Controls Bar --- */
-        .controls-bar {
-            background: rgba(13, 13, 13, 0.95); backdrop-filter: blur(10px);
-            padding: 12px 15px; border-top: 1px solid #333;
-            display: flex; justify-content: space-between; align-items: center;
-            position: absolute; bottom: 0; left: 0; width: 100%;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.8); z-index: 20;
-        }
-
-        .bet-summary { display: flex; flex-direction: column; }
-        .bet-total-label { font-size: 0.7rem; color: #90A4AE; text-transform: uppercase; }
-        .bet-total-value { font-size: 1.1rem; font-weight: bold; color: #fff; }
-        .bet-total-value.invalid { color: var(--danger-color); }
-
-        .btn {
-            background-color: var(--ui-accent); color: #000; border: none; padding: 12px 24px;
-            font-size: 0.95rem; font-weight: 800; border-radius: 30px; cursor: pointer;
-            text-transform: uppercase; letter-spacing: 0.5px; min-width: 120px;
-        }
-        .btn:disabled { background-color: #333; color: #555; }
-        .btn-sm { padding: 8px 16px; font-size: 0.8rem; min-width: auto; border-radius: 6px; }
-        .btn-outline { background: transparent; border: 1px solid #555; color: #aaa; }
-        
-        /* --- Race Canvas --- */
-        #screen-racing { justify-content: center; background: #151a15; }
-        #race-canvas { width: 100%; background-color: var(--grass-color); }
-
-        .commentary-box {
-            position: absolute; top: 20px; left: 10px; right: 10px;
-            background: rgba(0,0,0,0.9); color: var(--success-color); padding: 15px;
-            border-radius: 6px; font-family: monospace; font-size: 0.85rem; line-height: 1.3;
-            text-align: center; border: 1px solid #333; pointer-events: none; z-index: 5;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            transition: transform 0.1s;
-        }
-
-        /* --- Ad Screen --- */
-        #screen-ad { background: #000; align-items: center; justify-content: center; }
-        #ad-canvas { width: 100%; height: 100%; object-fit: contain; }
-
-        /* --- Stable / Garage Styles --- */
-        .stable-list { display: flex; flex-direction: column; gap: 10px; }
-        .stable-item { background: var(--ui-card); padding: 15px; border-radius: 8px; border: 1px solid #333; display: flex; flex-direction: column; gap: 10px; }
-        .stable-header { display: flex; justify-content: space-between; align-items: center; }
-        
-        .upgrade-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; margin-top: 5px; }
-        .upgrade-btn {
-            background: #333; border: 1px solid #555; color: #fff; padding: 10px; border-radius: 4px;
-            cursor: pointer; text-align: left; display: flex; flex-direction: column;
-            transition: all 0.1s;
-        }
-        .upgrade-btn:hover:not(:disabled) { background: #444; border-color: var(--ui-accent); }
-        .upgrade-btn:active:not(:disabled) { transform: scale(0.98); }
-        .upgrade-btn:disabled { opacity: 0.8; cursor: default; }
-        .up-name { font-size: 0.8rem; font-weight: bold; color: var(--ui-accent); }
-        .up-cost { font-size: 0.75rem; color: #aaa; }
-        
-        .train-btn { background: #2E7D32; font-size: 0.8rem; padding: 8px 16px; border-radius: 4px; border: none; color: white; cursor: pointer; align-self: flex-end;}
-        
-        #training-ui { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; z-index: 10; pointer-events: none; }
-        .t-stat { background: rgba(0,0,0,0.8); color: white; padding: 5px 10px; border-radius: 4px; font-weight: bold; font-family: monospace; }
-        #training-canvas { width: 100%; background: var(--grass-color); }
-
-        /* Rigging & Inventory etc */
-        .rig-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; max-height: 250px; overflow-y: auto; }
-        .rig-horse { background: #2b1111; border: 1px solid #4a1c1c; padding: 10px; border-radius: 6px; cursor: pointer; }
-        .rig-horse.selected { border-color: #ff5252; background: #4a1c1c; }
-        .rig-actions { display: none; flex-direction: column; gap: 10px; }
-        .rig-actions.active { display: flex; }
-        .rig-option { background: #333; border: 1px solid #555; padding: 15px; border-radius: 8px; cursor: pointer; }
-        .rig-option:hover { background: #444; border-color: #fff; }
-        .rig-title { font-size: 1.1rem; font-weight: bold; color: #fff; margin-bottom: 5px; }
-        .rig-desc { font-size: 0.8rem; color: #aaa; }
-
-        .result-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--ui-card); margin-bottom: 8px; border-radius: 6px; }
-        .result-item.winner { border: 1px solid var(--ui-accent); background: linear-gradient(90deg, rgba(255, 215, 0, 0.1) 0%, rgba(30,30,30,1) 100%); }
-        .rank-badge { width: 24px; height: 24px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 12px; font-size: 0.8rem; flex-shrink: 0; }
-        .winner .rank-badge { background: var(--ui-accent); color: #000; }
-
-        .inventory-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: 40px; }
-        .inv-item { background: var(--ui-card); border: 1px solid #333; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-        .inv-header { display: flex; justify-content: space-between; align-items: center; }
-        .inv-icon { font-size: 1.5rem; margin-right: 10px; }
-        .inv-name { font-weight: bold; font-size: 1rem; color: #fff; }
-        .inv-val { color: var(--success-color); font-weight: bold; font-family: monospace; }
-        .inv-actions { display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid #2a2a2a; padding-top: 10px; }
-        .sub-items { margin-left: 20px; border-left: 2px solid #333; padding-left: 10px; display: flex; flex-direction: column; gap: 8px; }
-
-        .game-over-content { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; }
-        .final-score { font-size: 3.5rem; color: var(--danger-color); margin: 10px 0 30px 0; font-weight: 800; word-break: break-all; }
-
-        .letter-box { background: #fff; color: #000; padding: 30px; margin: 20px; font-family: 'Courier New', monospace; box-shadow: 0 10px 50px rgba(0,0,0,1); transform: rotate(-1deg); max-width: 500px; }
-        .horse-select-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px; max-height: 300px; overflow-y: auto; padding-right: 5px; }
-        .partner-option { padding: 10px; border: 1px solid #ccc; cursor: pointer; display: flex; justify-content: space-between; }
-        .partner-option:hover { background: #eee; }
-
-        #screen-street { background: linear-gradient(to bottom, #111 0%, #050505 100%); }
-        @keyframes police { 0% { box-shadow: inset 0 0 0 10px #f00; } 50% { box-shadow: inset 0 0 0 10px #00f; } 100% { box-shadow: inset 0 0 0 10px #f00; } }
-        #screen-arrested { animation: police 1s infinite; background: #000; }
-
-        #modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--modal-overlay); display: none; justify-content: center; align-items: center; z-index: 100; }
-        #modal-overlay.active { display: flex; }
-        .modal-box { background: #222; padding: 25px; border-radius: 10px; max-width: 80%; text-align: center; border: 1px solid #444; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
-        .modal-msg { font-size: 1.1rem; color: #fff; margin-bottom: 20px; line-height: 1.5; }
-
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Derby Tycoon: Syndicate</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Open Sans', sans-serif; }
+    .title-font { font-family: 'Fredoka One', cursive; }
+    .btn { transition: transform .06s ease; }
+    .btn:active { transform: scale(.98); }
+    .card { border: 1px solid rgba(255,255,255,.08); }
+    .locked { opacity: .55; filter: grayscale(.15); }
+  </style>
 </head>
-<body>
 
-    <div id="game-container">
-        <header>
-            <h1>🏇 Derby Tycoon</h1>
-            <div class="wallet-display">$<span id="wallet-amount">100</span></div>
-        </header>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div id="app" class="max-w-xl mx-auto p-4 pb-24">
 
-        <!-- MENU SCREEN -->
-        <div id="screen-menu" class="screen active">
-            <div style="padding: 25px 20px; text-align: center;">
-                <h2 style="color: var(--ui-accent); margin-bottom: 10px;">RACEWAY PORTAL</h2>
-                <p style="color: #888; margin-bottom: 20px;">Choose your circuit to begin.</p>
-                <div class="track-list">
-                    <div class="track-card" onclick="game.selectTrack('vibe')">
-                        <div class="track-icon">🌴</div>
-                        <div class="track-info">
-                            <h3>Vibe Raceway</h3>
-                            <p>Classic Dirt Track. Sun, mud, and money.</p>
-                        </div>
-                    </div>
-                    <div class="track-card neon" onclick="game.selectTrack('neon')">
-                        <div class="track-icon">🌃</div>
-                        <div class="track-info">
-                            <h3 style="color: var(--neon-accent);">Neon Nights</h3>
-                            <p>Circular Light Track. Cyberpunk stakes.</p>
-                        </div>
-                    </div>
-                    <div class="track-card ruins" onclick="game.selectTrack('ruins')">
-                        <div class="track-icon">🏛️</div>
-                        <div class="track-info">
-                            <h3 style="color: var(--ruins-accent);">Racing Ruins</h3>
-                            <p>Coliseum Chariots. 5-Horse brawls.</p>
-                        </div>
-                    </div>
-                    <div class="track-card maya" onclick="game.selectTrack('maya')">
-                        <div class="track-icon">☀️</div>
-                        <div class="track-info">
-                            <h3 style="color: var(--maya-accent);">Sun God Speedway</h3>
-                            <p>Mayan Jungle Drag. Gifts for the gods.</p>
-                        </div>
-                    </div>
-                    <div class="track-card derby" onclick="game.selectTrack('derby')">
-                        <div class="track-icon">💥</div>
-                        <div class="track-info">
-                            <h3 style="color: var(--derby-accent);">Jesus Jam</h3>
-                            <p>5-Car Demolition Derby. Last car standing wins.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <!-- MODE SELECT -->
+    <section id="screen-mode" class="hidden">
+      <div class="mt-6 p-5 rounded-2xl bg-slate-900/60 card">
+        <div class="title-font text-3xl mb-1">Derby Tycoon</div>
+        <div class="text-slate-300 mb-6">Pick your reality.</div>
+
+        <button class="btn w-full mb-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 font-semibold"
+          onclick="game.startNewGame('SANDBOX')">
+          Sandbox Mode <span class="text-emerald-100 font-normal">(All tracks, $20,000,000)</span>
+        </button>
+
+        <button class="btn w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-3 font-semibold"
+          onclick="game.startNewGame('STORY')">
+          Story Mode <span class="text-indigo-100 font-normal">(Start $1,234, unlock the multiverse)</span>
+        </button>
+
+        <div class="text-xs text-slate-400 mt-4 leading-relaxed">
+          <div class="font-semibold text-slate-300 mb-1">Story rules:</div>
+          <ul class="list-disc ml-5 space-y-1">
+            <li>Earn <b>Syndication</b> by owning 100% of a track roster.</li>
+            <li>$100,000,000 + Syndication → unlock Time Machine choice.</li>
+            <li>$100,000,000,000 + Syndication → unlock Sun God Speedway jump/escape.</li>
+            <li>$100,000,000,000,000 + Syndication → unlock the next (new) mode.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORY START CHOICE -->
+    <section id="screen-story-start" class="hidden">
+      <div class="mt-6 p-5 rounded-2xl bg-slate-900/60 card">
+        <div class="title-font text-2xl mb-1">Story Mode</div>
+        <div class="text-slate-300 mb-5">Choose your starting circuit.</div>
+
+        <button class="btn w-full mb-3 rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-3 font-semibold"
+          onclick="game.setStoryStart('jesus')">
+          Jesus Jam <span class="text-amber-100 font-normal">(Demolition Derby)</span>
+        </button>
+
+        <button class="btn w-full rounded-xl bg-lime-600 hover:bg-lime-500 px-4 py-3 font-semibold"
+          onclick="game.setStoryStart('vibe')">
+          Vibe Raceway <span class="text-lime-100 font-normal">(Classic Dirt Track)</span>
+        </button>
+
+        <div class="text-xs text-slate-400 mt-4">
+          You begin with one track. Everything else is locked until you build the Syndicate.
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN MENU / PORTAL -->
+    <section id="screen-menu" class="hidden">
+      <div class="flex items-center justify-between mt-2 mb-2">
+        <div>
+          <div class="title-font text-2xl">RACEWAY PORTAL</div>
+          <div id="mode-badge" class="text-xs text-slate-400"></div>
+        </div>
+        <div class="text-right">
+          <div class="text-slate-300 text-sm">Wallet</div>
+          <div id="wallet" class="title-font text-xl">$0</div>
+        </div>
+      </div>
+
+      <div id="story-objectives" class="hidden p-4 rounded-2xl bg-slate-900/60 card mb-4">
+        <div class="flex items-center justify-between">
+          <div class="font-semibold">Story Objectives</div>
+          <button class="btn text-xs px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700"
+            onclick="game.showStoryHub()">Open</button>
+        </div>
+        <div id="story-objectives-mini" class="text-xs text-slate-400 mt-2 leading-relaxed"></div>
+      </div>
+
+      <div id="track-grid" class="grid gap-3">
+        <!-- populated by JS -->
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-3">
+        <button class="btn rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-3 font-semibold"
+          onclick="game.openStable()">
+          My Stable
+        </button>
+        <button class="btn rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-3 font-semibold"
+          onclick="game.resetToModeSelect()">
+          New Game
+        </button>
+      </div>
+    </section>
+
+    <!-- GAME AREA -->
+    <section id="screen-game" class="hidden">
+      <div class="flex items-center justify-between mt-2">
+        <button class="btn rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold"
+          onclick="game.backToMenu()">
+          Exit to Portal
+        </button>
+        <div class="text-right">
+          <div class="text-slate-300 text-xs">Distance</div>
+          <div id="distance" class="title-font text-lg">0m</div>
+        </div>
+      </div>
+
+      <div class="mt-3 p-4 rounded-2xl bg-slate-900/60 card">
+        <div id="track-title" class="title-font text-2xl">Loading...</div>
+        <div id="track-desc" class="text-slate-300 mt-1 text-sm"></div>
+
+        <div class="mt-4 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400">Owner Status</div>
+            <div id="owner-status" class="font-semibold"></div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Total Bet</div>
+            <div id="bet" class="title-font text-xl">$0</div>
+          </div>
         </div>
 
-        <!-- AD SCREEN -->
-        <div id="screen-ad" class="screen">
-            <canvas id="ad-canvas"></canvas>
-        </div>
+        <button class="btn w-full mt-4 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-3 font-semibold"
+          onclick="game.runRace()">
+          Race!
+        </button>
 
-        <!-- BETTING SCREEN -->
-        <div id="screen-betting" class="screen">
-            <div class="race-header">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <h2 style="margin:0; font-size:1.2rem;" id="race-name">Loading...</h2>
-                    <button class="btn btn-sm btn-outline" onclick="game.returnToMenu()" style="font-size: 0.7rem; padding: 4px 8px;">Exit to Portal</button>
-                </div>
-                <span style="color:#777; font-size:0.8rem;" id="race-distance">1000m</span>
-                <div id="syndicate-status" style="font-size:0.7rem; color: var(--rare-color); margin-top:5px; display:none;">
-                    👑 SYNDICATE OWNER (+50% BONUS ACTIVE)
-                </div>
-            </div>
-            <div class="scroll-area"><div id="betting-list" class="race-program"></div></div>
-            <div class="controls-bar">
-                <button class="btn btn-outline" id="btn-stable" onclick="game.openStable()" style="min-width: 80px; display:none;">Stable</button>
-                <div class="bet-summary"><span class="bet-total-label">Total Bet</span><div class="bet-total-value" id="total-bets-display">$0</div></div>
-                <button class="btn" id="btn-start-race" onclick="game.startRace()">Race!</button>
-            </div>
-        </div>
+        <div id="race-log" class="mt-4 text-sm text-slate-300 whitespace-pre-line"></div>
+      </div>
 
-        <!-- RACING SCREEN -->
-        <div id="screen-racing" class="screen">
-            <div class="commentary-box" id="commentary">Loading...</div>
-            <canvas id="race-canvas"></canvas>
-        </div>
+      <div id="photo-finish" class="hidden mt-4 p-4 rounded-2xl bg-slate-900/60 card">
+        <div class="title-font text-xl mb-2">Photo Finish</div>
+        <div id="finish-log" class="text-slate-200 text-sm whitespace-pre-line"></div>
+        <button class="btn w-full mt-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 font-semibold"
+          onclick="game.hideFinish()">
+          Next Race
+        </button>
+      </div>
+    </section>
 
-        <!-- OTHER SCREENS -->
-        <div id="screen-results" class="screen">
-            <div style="padding: 20px 0; text-align: center;"><h2 style="margin:0; color: var(--ui-accent);">Photo Finish</h2></div>
-            <div class="scroll-area"><div id="results-list" class="results-list"></div></div>
-            <div class="controls-bar" style="justify-content: center;"><button class="btn" onclick="game.nextRace()" style="width: 100%;">Next Race</button></div>
-        </div>
+    <!-- STABLE -->
+    <section id="screen-stable" class="hidden">
+      <div class="flex items-center justify-between mt-2 mb-2">
+        <div class="title-font text-2xl">My Stable</div>
+        <button class="btn rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold"
+          onclick="game.backToMenu()">
+          Back
+        </button>
+      </div>
 
-        <!-- STABLE SCREEN (Dynamic) -->
-        <div id="screen-stable" class="screen">
-            <div style="padding: 20px; border-bottom: 1px solid #333; display: flex; align-items: center; justify-content: space-between;">
-                <h2 style="margin:0;" id="stable-title">My Stable</h2>
-                <button class="btn btn-sm btn-outline" onclick="game.closeStable()">Back</button>
-            </div>
-            <div class="scroll-area"><div id="stable-list" class="stable-list"></div></div>
-        </div>
+      <div class="p-4 rounded-2xl bg-slate-900/60 card">
+        <div class="text-slate-300 text-sm mb-3">Manage ownership. Reach 100% of a roster to earn <b>Syndication</b>.</div>
+        <div id="stable-list" class="grid gap-3"></div>
+      </div>
+    </section>
 
-        <div id="screen-training" class="screen">
-            <div id="training-ui">
-                <div class="t-stat">Jumps: <span id="t-jumps">0</span>/10</div>
-                <div class="t-stat" style="color:#ef5350">Lives: <span id="t-lives">5</span></div>
-            </div>
-            <div style="position: absolute; bottom: 80px; width: 100%; text-align: center; color: #aaa; font-size: 0.8rem;">TAP TO JUMP</div>
-            <canvas id="training-canvas"></canvas>
+    <!-- MODAL -->
+    <div id="modal" class="hidden fixed inset-0 bg-black/70 p-4 flex items-end sm:items-center justify-center z-50">
+      <div class="w-full max-w-xl rounded-2xl bg-slate-900 card p-4">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <div id="modal-title" class="title-font text-xl">Title</div>
+            <div id="modal-body" class="text-slate-300 text-sm mt-1 whitespace-pre-line"></div>
+          </div>
+          <button class="btn rounded-xl bg-slate-800 hover:bg-slate-700 px-3 py-2 text-sm font-semibold"
+            onclick="game.closeModal()">OK</button>
         </div>
-
-        <div id="screen-partnership" class="screen">
-            <div style="flex-grow:1; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                <div class="letter-box">
-                    <div id="letter-content"></div>
-                    <div id="partnership-list" class="horse-select-grid"></div>
-                </div>
-            </div>
-        </div>
-
-        <div id="screen-rigging" class="screen">
-            <div style="padding: 20px; display:flex; flex-direction:column; height:100%;">
-                <h2 style="color: #ff5252; text-transform: uppercase; margin-bottom:5px;">The Dark Room</h2>
-                <p style="color: #aaa; margin-bottom: 15px;">Step 1: Select a Target</p>
-                <div id="rig-list" class="rig-list"></div>
-                <div id="rig-actions" class="rig-actions">
-                    <p style="color: #aaa; margin:0;">Step 2: Choose Method</p>
-                    
-                    <div id="rig-opts-standard">
-                         <div class="rig-option" onclick="game.applyRig('STEROIDS')">
-                            <div class="rig-title" style="color:#69f0ae;">💉 The Shot</div>
-                            <div class="rig-desc">Cost: $50,000. Massive speed boost. Odds stay same.</div>
-                        </div>
-                        <div class="rig-option" onclick="game.applyRig('DIVE')">
-                            <div class="rig-title" style="color:#ef5350;">📉 The Dive</div>
-                            <div class="rig-desc">Pay 10% of NET WORTH if it loses.</div>
-                        </div>
-                    </div>
-                    
-                    <div id="rig-opts-derby" style="display:none;">
-                         <div class="rig-option" onclick="game.applyRig('STEROIDS')">
-                            <div class="rig-title" style="color:#69f0ae;">⚙️ NOS 'n Shields</div>
-                            <div class="rig-desc">Cost: $50,000. 2x Speed, 2x Armor. Unstoppable.</div>
-                        </div>
-                        <div class="rig-option" onclick="game.applyRig('DIVE')">
-                            <div class="rig-title" style="color:#ef5350;">💣 Car Bomb</div>
-                            <div class="rig-desc">Rigged to blow. 10% Net Worth payout if it dies first.</div>
-                        </div>
-                    </div>
-
-                    <div class="rig-option" style="background:#111;" onclick="game.applyRig('NONE')">
-                        <div class="rig-title">✋ No Action</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div id="screen-gameover" class="screen">
-            <div class="game-over-content">
-                <h1 style="color: #ef5350;">BUSTED</h1>
-                <p style="color: #B0BEC5; font-size: 1.1rem;">You lost your shirt.</p>
-                <div class="final-score">$0</div>
-                <p style="margin-bottom: 20px; color: #888;">Got anything left to sell?</p>
-                <button class="btn" onclick="game.openInventory()">Check Pockets</button>
-            </div>
-        </div>
-
-        <div id="screen-inventory" class="screen">
-            <div style="padding: 20px; text-align: center; border-bottom: 1px solid #333;">
-                <h2 style="margin:0;">Pawn Shop</h2>
-                <span style="color: #777; font-size: 0.9rem;">Sell one item to buy back in.</span>
-            </div>
-            <div class="scroll-area"><div id="inventory-list" class="inventory-list"></div></div>
-        </div>
-
-        <div id="screen-street" class="screen">
-            <div class="game-over-content">
-                <h1 style="color: #90A4AE;">KICKED OUT</h1>
-                <p style="color: #ECEFF1; max-width: 80%;">Security tossed you out.</p>
-                <div style="display:flex; flex-direction:column; gap:15px; width: 100%; max-width: 280px; margin-top:20px;">
-                    <button class="btn btn-outline" onclick="game.restartGame()">Go Home</button>
-                    <button class="btn" style="background-color: #d32f2f; color: white;" onclick="game.startMassages()">Give "Massages"</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="screen-arrested" class="screen">
-            <div class="game-over-content">
-                <div style="font-size: 4rem; margin-bottom: 20px;">🚨</div>
-                <h1 style="color: #f44336;">ARRESTED</h1>
-                <p style="color: #fff;">Undercover cop.</p>
-                <button class="btn" style="margin-top:20px;" onclick="game.restartGame()">One Phone Call (Reset)</button>
-            </div>
-        </div>
-
-        <div id="modal-overlay">
-            <div class="modal-box">
-                <div id="modal-msg" class="modal-msg"></div>
-                <button class="btn btn-sm" onclick="game.closeModal()">OK</button>
-            </div>
-        </div>
+        <div id="modal-actions" class="mt-4 grid gap-2"></div>
+      </div>
     </div>
 
-    <script>
-        // --- DATA ---
-        const NAMES_VIBE = ["Hoof Hearted", "Sofa King Fast", "Premature Accel", "Walk of Shame", "Daddy's Money", "Divorce Settlement", "Bareback Mtn", "Buck Naked", "Filthy Rich", "Tequila Mockingbird", "Al Capony", "Pony Soprano", "Usain Colt", "Liam Neighson", "Britney Spurs", "Harry Trotter", "Forrest Jump", "Jon Bon Pony", "Sylvester Stallion", "Mane Eater"];
-        const NAMES_NEON = ["Cyber Stallion", "Elon's Musk", "Space X-crement", "R2-Detour", "Obi-Wan Kenpony", "Aluminum Falcon", "Quantum Leap", "Blade Runner", "Termineigh-tor", "Beta Test", "404 Horse Not Found", "Ctrl Alt Delete", "Laser Guided", "Warp Speed", "Droid Rage", "Electric Sheep", "Skywalker", "Vader's Breath", "Tron Legacy", "Matrix Glitch"];
-        const NAMES_RUINS = ["Julius Seize-Her", "Ben Hurried", "Gladi-hater", "Caesar Salad", "Et Tu Brute", "Cleopatra's Needle", "Mummy's Boy", "Sphinxter", "Pharaoh Nuff", "Nile High Club", "Zeus Juice", "Hercules Unchained", "Achilles Heel", "Trojan Pony", "Odysseus Lost", "Medusa's Bad Hair", "Cyclops Vision", "Titanic", "Spartacus", "Maximus Decimus"];
-        const NAMES_MAYA = ["Al Paca", "Taco Belle", "Juan in a Million", "Holy Guacamole", "Llama Del Rey", "Machu Picchu", "Chichen Itza Pizza", "Quetzalcoatl", "Montezuma's Revenge", "Cinco de Mayo", "Frida Kahlo", "Diego Rivera", "El Dorado", "Burrito Speedo", "Nacho Cheese", "Jalapeno Popper", "Tequila Sunrise", "Cactus Jack", "Sombrero Sam", "Chupacabra"];
-        const NAMES_DERBY = ["The Holy Roller", "Thoughts & Prayers", "Prosperity Gospel", "Casserole Crusher", "Tithe Collector", "Youth Group Van", "Purity Ring", "Baptism By Fire", "Mission Trip", "Bible Belt Brawler", "Rapture Ready", "Judas Kiss", "Noah's Arc-Weld", "The Sermonizer", "Guilt Trip", "Mega-Church Missile", "Televangelist", "Original Sin", "Forbidden Fruit", "Leviticus"];
-        const COLORS = ["#e53935", "#d81b60", "#8e24aa", "#3949ab", "#1e88e5", "#00acc1", "#43a047", "#fdd835"];
+  </div>
 
-        // --- COMMENTARY SYSTEM ---
-        const COMMENTARY = {
-            vibe: {
-                ready: "Adjusting monocles...",
-                start: ["Tally-ho! Daddy needs a new yacht!", "And they're off! Don't tell my wife!", "May the best pedigree win!"],
-                mid: ["I remortgaged the summer home for {name}!", "Look at that form! Pure generational wealth!", "Come on, you glue-factory candidate!", "My trust fund is riding on {name}!", "He's making a mockery of the lower classes!"],
-                win: ["{name} wins! Drinks on my father's tab!", "{name} takes it! The country club goes wild!"]
-            },
-            neon: {
-                ready: "Spooling plasma drives...",
-                start: ["Initiating launch sequence!", "Quantum entangling grid activated!", "Bypass the mainframe, let's ride!"],
-                mid: ["Aerodynamic drag coefficient is negligible!", "Tachyon flux detected near {name}!", "Newton's third law in full effect!", "Conserving angular momentum perfectly!", "Approaching terminal velocity!"],
-                win: ["{name} achieves singularity!", "{name} crosses the event horizon! Winner!"]
-            },
-            ruins: {
-                ready: "The Emperor takes his seat...",
-                start: ["Those about to die salute you!", "Release the chariots!", "Let the blood sport begin!"],
-                mid: ["By Jupiter's beard, what speed!", "Whip them harder, slave!", "Are you not entertained by {name}?!", "Blood on the sand! Glorious!", "Neptune favors {name} today!"],
-                win: ["{name} claims the laurel wreath!", "{name} wins! The Emperor is pleased!"]
-            },
-            maya: {
-                ready: "The high priest approaches...",
-                start: ["For the glory of the Sun God!", "The eclipse begins! Run!", "Appease the heavens!"],
-                mid: ["The obsidian blades are thirsty!", "A worthy sacrifice approaches!", "The high priest demands more speed from {name}!", "Quetzalcoatl watches from above!", "Leave their bones in the jungle!"],
-                win: ["{name} ascends the temple!", "{name} wins! A glorious harvest!"]
-            },
-            derby: {
-                ready: "Revving for the Lord...",
-                start: ["Let the congregation say AMEN! Crash 'em!", "Pass the collection plate and the ammo!", "Sunday service has officially begun!"],
-                mid: ["Praise the Lord and pass the ammunition!", "Baptized in gasoline!", "Driving out the demons with a V8!", "Can I get a hallelujah?!"],
-                headon: ["Face to face with judgment!", "Head-on collision of biblical proportions!", "That's the power of prayer... and steel!"],
-                crit: ["DIVINE INTERVENTION!", "A miracle hit!", "Right in the breadbasket!"],
-                kill: ["Hallelujah! Another sinner eliminated!", "Sent straight to the afterlife!", "They didn't pray hard enough!"],
-                win: ["{name} has been CHOSEN!", "{name} ASCENDS to glory! Amen!"]
-            }
+  <script>
+    class DerbyTycoonGame {
+      constructor() {
+        // tracks (IDs used for story gating)
+        this.tracks = [
+          { id: 'vibe',  name: 'Vibe Raceway',    desc: 'Classic Dirt Track. Sun, mud, and money.', color: 'bg-lime-700', type: 'horse', roster: 5 },
+          { id: 'neon',  name: 'Neon Nights',     desc: 'Circular Light Track. Cyberpunk stakes.',   color: 'bg-fuchsia-700', type: 'horse', roster: 5 },
+          { id: 'ruins', name: 'Racing Ruins',    desc: 'Coliseum Chariots. 5-Horse brawls.',       color: 'bg-stone-700', type: 'horse', roster: 5 },
+          { id: 'sun',   name: 'Sun God Speedway',desc: 'Mayan Jungle Drag. Gifts for the gods.',   color: 'bg-amber-700', type: 'horse', roster: 5 },
+          { id: 'jesus', name: 'Jesus Jam',       desc: '5-Car Demolition Derby. Last car standing wins.', color: 'bg-rose-700', type: 'car', roster: 5 },
+        ];
+
+        // ownership by track
+        this.ownership = {}; // trackId -> boolean[] (owned slots)
+        this.tracks.forEach(t => this.ownership[t.id] = Array(t.roster).fill(false));
+
+        // runtime state
+        this.mode = null; // 'SANDBOX' | 'STORY'
+        this.wallet = 0;
+        this.currentTrackId = null;
+
+        // story state
+        this.story = {
+          started: false,
+          unlocked: new Set(),
+          timeMachineUnlocked: false,
+          eraChoiceMade: false,
+          chosenEra: null,         // 'past' | 'future'
+          sunUnlocked: false,
+          finalUnlocked: false
         };
 
-        // --- Ad Renderer Class ---
-        class AdRenderer {
-            constructor(game) {
-                this.game = game;
-                this.canvas = document.getElementById('ad-canvas');
-                this.ctx = this.canvas.getContext('2d');
-                this.active = false;
-                this.timer = 0;
-            }
+        // UI
+        this.screens = {
+          mode: document.getElementById('screen-mode'),
+          storyStart: document.getElementById('screen-story-start'),
+          menu: document.getElementById('screen-menu'),
+          game: document.getElementById('screen-game'),
+          stable: document.getElementById('screen-stable'),
+        };
 
-            start() {
-                this.active = true;
-                this.timer = 0;
-                this.resize();
-                this.loop();
-            }
+        this.elWallet = document.getElementById('wallet');
+        this.elModeBadge = document.getElementById('mode-badge');
+        this.elTrackGrid = document.getElementById('track-grid');
+        this.elStoryObjectives = document.getElementById('story-objectives');
+        this.elStoryObjectivesMini = document.getElementById('story-objectives-mini');
 
-            resize() {
-                this.canvas.width = this.canvas.parentElement.clientWidth;
-                this.canvas.height = this.canvas.parentElement.clientHeight;
-            }
+        this.elTrackTitle = document.getElementById('track-title');
+        this.elTrackDesc = document.getElementById('track-desc');
+        this.elOwnerStatus = document.getElementById('owner-status');
+        this.elBet = document.getElementById('bet');
+        this.elDistance = document.getElementById('distance');
+        this.elRaceLog = document.getElementById('race-log');
 
-            loop() {
-                if (!this.active) return;
-                this.timer++;
-                this.draw();
-                
-                if (this.timer > 900) {
-                    this.active = false;
-                    this.game.finishRace(true); 
-                } else {
-                    requestAnimationFrame(() => this.loop());
-                }
-            }
+        this.elFinishWrap = document.getElementById('photo-finish');
+        this.elFinishLog = document.getElementById('finish-log');
 
-            draw() {
-                if (this.game.activeTrack === 'derby') this.drawDerbyAd();
-                else if (this.game.activeTrack === 'vibe') this.drawVibeAd();
-            }
+        this.elStableList = document.getElementById('stable-list');
 
-            drawVibeAd() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height; const t = this.timer;
-                let grad = ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0, '#000088'); grad.addColorStop(1, '#000033'); ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
-                if (t < 150) {
-                    this.drawStickFigure(w/2, h/2 + 50, false); ctx.fillStyle = '#3e2723'; ctx.fillRect(w/2 + 60, h/2, 40, 30);
-                    ctx.fillStyle = '#ffff00'; ctx.font = 'bold 30px Arial'; ctx.textAlign = 'center'; if(t%60 < 30) ctx.fillText("LOST THE TUITION?", w/2, 100);
-                } else if (t < 300) {
-                    ctx.fillStyle = '#ccc'; ctx.fillRect(w/2 - 50, h/2 - 80, 100, 160); ctx.fillStyle = '#000'; ctx.fillRect(w/2 - 40, h/2 - 70, 80, 20); ctx.beginPath(); ctx.moveTo(w/2-40, h/2-70); ctx.lineTo(w/2-40, h/2-150); ctx.stroke(); this.drawStickFigure(w/2 - 100, h/2 + 50, true);
-                    ctx.fillStyle = '#ffff00'; ctx.font = 'bold 30px Arial'; ctx.textAlign = 'center'; ctx.fillText("DON'T QUIT NOW!", w/2, 100);
-                } else if (t < 450) {
-                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(w/2, h/2, 80, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(w/2-60, h/2-20, 120, 30); ctx.lineWidth = 5; ctx.strokeStyle = '#333'; ctx.beginPath(); ctx.arc(w/2, h/2, 90, Math.PI, 0); ctx.stroke(); ctx.fillStyle = '#333'; ctx.fillRect(w/2-90, h/2-20, 20, 40); ctx.beginPath(); ctx.moveTo(w/2-90, h/2); ctx.lineTo(w/2-40, h/2+40); ctx.stroke(); ctx.beginPath(); ctx.arc(w/2-40, h/2+40, 5, 0, Math.PI*2); ctx.fill();
-                    ctx.fillStyle = '#ff0000'; ctx.font = 'italic 24px Arial'; ctx.fillText('"THE NEXT ONE IS A LOCK"', w/2, h-50);
-                } else if (t < 600) {
-                    this.drawStickFigure(w/2, h/2 + 50, true); ctx.fillStyle = '#fff'; ctx.fillRect(w/2 + 35, h/2 - 20, 30, 20); ctx.fillStyle = '#ffff00'; ctx.font = 'bold 30px Arial'; ctx.fillText("HE WON!!!", w/2, 100);
-                } else if (t < 750) {
-                    for(let i=0; i<20; i++) { ctx.fillStyle = '#4CAF50'; ctx.fillRect(w/2 - 50 + (Math.random()*100), h/2 + 50 - (Math.random()*50), 30, 15); }
-                    for(let i=0; i<10; i++) { ctx.fillStyle = Math.random()>0.5 ? '#ff0000' : '#ffff00'; let size = Math.random() * 20 + 10; ctx.beginPath(); ctx.arc(w/2 + (Math.random()-0.5)*80, h/2 + 20 - (Math.random()*80), size, 0, Math.PI*2); ctx.fill(); }
-                    ctx.fillStyle = '#ffff00'; ctx.font = 'bold 30px Arial'; ctx.fillText("DOUBLE OR NOTHING!", w/2, 100);
-                } else {
-                    ctx.fillStyle = '#ffff00'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.fillText("1-800-BAD-BETS", w/2, h/2 - 20); ctx.font = 'italic 20px Arial'; ctx.fillStyle = '#fff'; ctx.fillText('"You\'re only a loser if you stop."', w/2, h/2 + 30);
-                    let scrollY = h - ((t - 750) * 2); ctx.font = '10px monospace'; ctx.fillStyle = '#aaa'; ctx.fillText("Not a licensed therapist. Fees apply. Side effects include bankruptcy.", w/2, Math.max(h-50, scrollY));
-                }
-            }
+        this.modal = document.getElementById('modal');
+        this.modalTitle = document.getElementById('modal-title');
+        this.modalBody = document.getElementById('modal-body');
+        this.modalActions = document.getElementById('modal-actions');
 
-            drawStickFigure(x, y, happy) {
-                const ctx = this.ctx; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.arc(x, y-60, 20, 0, Math.PI*2); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y-40); ctx.lineTo(x, y+20); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y+20); ctx.lineTo(x-20, y+60); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y+20); ctx.lineTo(x+20, y+60); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y-20); ctx.lineTo(x-30, y+10); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y-20); ctx.lineTo(x+30, y-10); ctx.stroke();
-                if(happy) { ctx.beginPath(); ctx.arc(x, y-60, 10, 0, Math.PI, false); ctx.stroke(); } 
-                else { ctx.beginPath(); ctx.arc(x, y-50, 10, Math.PI, 0, false); ctx.stroke(); }
-            }
+        // start on mode select
+        this.showScreen('mode');
+      }
 
-            drawDerbyAd() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height; const t = this.timer;
-                ctx.fillStyle = 'black'; ctx.fillRect(0,0,w,h);
-                if (t < 180) {
-                    let opacity = Math.sin(t * 0.05) * 0.5 + 0.5;
-                    ctx.fillStyle = `rgba(255,255,255,${opacity})`; ctx.font = 'bold 30px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText("MY CHILD...", w/2, h/2 - 20); ctx.font = '20px serif'; ctx.fillText("THE THIRST IS REAL. CHECK THE FRIDGE.", w/2, h/2 + 20);
-                } else if (t < 360) {
-                    ctx.fillStyle = '#eee'; ctx.fillRect(w*0.1, h*0.1, w*0.8, h*0.8); ctx.fillStyle = '#ccc'; ctx.fillRect(w*0.15, h*0.15, w*0.7, h*0.7); 
-                    ctx.strokeStyle = '#999'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w*0.15, h*0.4); ctx.lineTo(w*0.85, h*0.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(w*0.15, h*0.7); ctx.lineTo(w*0.85, h*0.7); ctx.stroke();
-                    ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(w*0.3, h*0.35, 15, 0, Math.PI*2); ctx.fill(); 
-                    ctx.fillStyle = '#4ecdc4'; ctx.fillRect(w*0.6, h*0.25, 30, 40); 
-                    let glow = Math.sin(t * 0.2) * 10 + 15; ctx.shadowBlur = glow; ctx.shadowColor = 'gold';
-                    ctx.fillStyle = '#FFD700'; ctx.fillRect(w*0.4, h*0.55, w*0.2, h*0.12); ctx.shadowBlur = 0;
-                    ctx.fillStyle = '#000'; ctx.font = 'bold 12px sans-serif'; ctx.fillText("SCHLECTOR", w*0.5, h*0.61);
-                } else if (t < 540) {
-                    let grad = ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0, '#4facfe'); grad.addColorStop(1, '#00f2fe'); ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
-                    ctx.save(); ctx.translate(w/2, h/2); ctx.rotate(t * 0.01); ctx.fillStyle = 'rgba(255,255,255,0.3)';
-                    for(let i=0; i<12; i++) { ctx.rotate(Math.PI/6); ctx.fillRect(0, -10, w, 20); } ctx.restore();
-                    let jx = w/2; let jy = h/2; ctx.fillStyle = 'rgba(255, 215, 0, 0.6)'; ctx.beginPath(); ctx.arc(jx, jy-40, 70, 0, Math.PI*2); ctx.fill();
-                    ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.arc(jx, jy, 55, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ffcc80'; ctx.beginPath(); ctx.ellipse(jx, jy, 35, 45, 0, 0, Math.PI*2); ctx.fill();
-                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(jx-50, jy+50); ctx.quadraticCurveTo(jx, jy+20, jx+50, jy+50); ctx.lineTo(jx+50, h); ctx.lineTo(jx-50, h); ctx.fill();
-                    ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.moveTo(jx-35, jy+10); ctx.quadraticCurveTo(jx, jy+60, jx+35, jy+10); ctx.fill();
-                    ctx.fillStyle = '#000'; if (t > 450 && t < 470) { ctx.beginPath(); ctx.arc(jx-15, jy-5, 3, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.moveTo(jx+10, jy-5); ctx.lineTo(jx+20, jy-5); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(jx-15, jy-5, 3, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(jx+15, jy-5, 3, 0, Math.PI*2); ctx.fill(); }
-                    ctx.fillStyle = '#ffcc80'; ctx.beginPath(); ctx.arc(jx+80, jy+20, 20, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.rect(jx+70, jy-10, 15, 30); ctx.fill(); 
-                } else if (t < 720) {
-                    let offset = Math.sin(t * 0.1) * 10; ctx.fillStyle = '#b71c1c'; ctx.fillRect(0,0,w,h); ctx.fillStyle = '#fff'; 
-                    for(let i=0; i<10; i++) { if(i%2!==0) ctx.fillRect(0, i*(h/10) + offset, w, h/10); } ctx.fillStyle = '#0d47a1'; ctx.fillRect(0,0, w*0.4, h*0.4);
-                    let hx = w/2; let hy = h/2 + 50; ctx.fillStyle = '#ffcc80'; ctx.beginPath(); ctx.arc(hx+30, hy, 40, 0, Math.PI*2); ctx.fill(); 
-                    ctx.fillStyle = 'silver'; ctx.fillRect(hx-30, hy-100, 60, 100); ctx.fillStyle = '#0d47a1'; ctx.font = 'bold 20px impact'; ctx.save(); ctx.translate(hx, hy-50); ctx.rotate(-Math.PI/2); ctx.fillText("LITE", 0, 0); ctx.restore();
-                } else {
-                    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h); ctx.save(); let scale = 1 + Math.sin(t * 0.1) * 0.05; ctx.translate(w/2, h/2); ctx.scale(scale, scale);
-                    ctx.fillStyle = '#1a237e'; ctx.font = 'bold 40px Impact'; ctx.textAlign = 'center'; ctx.fillText("SCHLECTOR LITE", 0, -20);
-                    ctx.font = 'italic 16px Arial'; ctx.fillStyle = '#333'; ctx.fillText('"Brewed in the Garden of Eden"', 0, 20); ctx.font = '12px Arial'; ctx.fillStyle = '#666'; ctx.fillText("Official Sponsor of Jesus Jam", 0, 60); ctx.restore();
-                }
-            }
+      // ---------- UI helpers ----------
+      showScreen(name) {
+        Object.values(this.screens).forEach(s => s.classList.add('hidden'));
+        this.screens[name].classList.remove('hidden');
+      }
+
+      money(n) {
+        // format with commas
+        const sign = n < 0 ? '-' : '';
+        n = Math.abs(Math.floor(n));
+        return sign + '$' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      updateWalletUI() {
+        this.elWallet.textContent = this.money(this.wallet);
+      }
+
+      openModal(title, body, actions = []) {
+        this.modalTitle.textContent = title;
+        this.modalBody.textContent = body;
+        this.modalActions.innerHTML = '';
+        actions.forEach(a => {
+          const btn = document.createElement('button');
+          btn.className = 'btn w-full rounded-xl px-4 py-3 font-semibold ' + (a.className || 'bg-indigo-600 hover:bg-indigo-500');
+          btn.textContent = a.label;
+          btn.onclick = () => { if (a.onClick) a.onClick(); };
+          this.modalActions.appendChild(btn);
+        });
+        this.modal.classList.remove('hidden');
+      }
+
+      closeModal() {
+        this.modal.classList.add('hidden');
+        this.modalActions.innerHTML = '';
+      }
+
+      // ---------- Game flow ----------
+      startNewGame(mode) {
+        this.mode = mode;
+
+        // reset ownership
+        this.tracks.forEach(t => this.ownership[t.id] = Array(t.roster).fill(false));
+
+        // reset story
+        this.story = {
+          started: false,
+          unlocked: new Set(),
+          timeMachineUnlocked: false,
+          eraChoiceMade: false,
+          chosenEra: null,
+          sunUnlocked: false,
+          finalUnlocked: false
+        };
+
+        // init wallet + unlocks
+        if (mode === 'SANDBOX') {
+          this.wallet = 20000000;
+          this.tracks.forEach(t => this.story.unlocked.add(t.id)); // everything unlocked in sandbox
+          this.story.started = true;
+          this.elStoryObjectives.classList.add('hidden');
+          this.elModeBadge.textContent = 'Sandbox: all tracks unlocked';
+          this.renderTrackMenu();
+          this.updateWalletUI();
+          this.showScreen('menu');
+        } else {
+          this.wallet = 1234;
+          this.elModeBadge.textContent = 'Story: start small, build the Syndicate';
+          this.updateWalletUI();
+          this.showScreen('storyStart');
+        }
+      }
+
+      resetToModeSelect() {
+        this.mode = null;
+        this.wallet = 0;
+        this.currentTrackId = null;
+        this.showScreen('mode');
+      }
+
+      setStoryStart(trackId) {
+        if (this.mode !== 'STORY') return;
+
+        // lock to only the chosen starting track
+        this.story.started = true;
+        this.story.unlocked = new Set([trackId]);
+
+        this.elStoryObjectives.classList.remove('hidden');
+        this.renderTrackMenu();
+        this.updateWalletUI();
+        this.updateStoryUI();
+        this.showScreen('menu');
+
+        this.openModal(
+          'Story Begins',
+          `You start with ${this.getTrack(trackId).name}.\n\nEarn Syndication (100% roster ownership) and climb to ${this.money(100000000)} to unlock the Time Machine.`
+        );
+      }
+
+      backToMenu() {
+        this.currentTrackId = null;
+        this.renderTrackMenu();
+        this.updateStoryUI();
+        this.showScreen('menu');
+      }
+
+      openStable() {
+        this.renderStable();
+        this.showScreen('stable');
+      }
+
+      hideFinish() {
+        this.elFinishWrap.classList.add('hidden');
+        this.elFinishLog.textContent = '';
+      }
+
+      getTrack(id) {
+        return this.tracks.find(t => t.id === id);
+      }
+
+      // ---------- Story logic ----------
+      isUnlocked(trackId) {
+        if (this.mode === 'SANDBOX') return true;
+        return this.story.unlocked.has(trackId);
+      }
+
+      syndicationStatus() {
+        // Syndication = fully owned roster in ANY track
+        let hasAny = false;
+        const details = [];
+        for (const t of this.tracks) {
+          const ownedCount = this.ownership[t.id].filter(Boolean).length;
+          if (ownedCount === t.roster) {
+            hasAny = true;
+            details.push(`${t.name}: 100%`);
+          }
+        }
+        return { hasAny, details };
+      }
+
+      updateStoryProgress() {
+        if (this.mode !== 'STORY') return;
+        if (!this.story.started) return;
+
+        const synd = this.syndicationStatus();
+        const hasS = synd.hasAny;
+
+        // unlock time machine availability
+        if (!this.story.timeMachineUnlocked && hasS && this.wallet >= 100000000) {
+          this.story.timeMachineUnlocked = true;
+          this.openModal(
+            'The Time Machine Hums',
+            `You’ve earned Syndication and reached ${this.money(100000000)}.\n\nThe Time Machine is now available in the Portal.`
+          );
         }
 
-        // --- Utils ---
-        function lerpAngle(a, b, t) {
-            let diff = b - a;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            return a + diff * t;
+        // unlock Sun God path once an era choice exists
+        if (this.story.eraChoiceMade && !this.story.sunUnlocked && hasS && this.wallet >= 100000000000) {
+          this.story.sunUnlocked = true;
+          this.story.unlocked.add('sun');
+          const msg = (this.story.chosenEra === 'future')
+            ? `Neon Nights was just the beginning.\n\nWith Syndication + ${this.money(100000000000)}, the Time Machine can jump again… to Sun God Speedway.`
+            : `The Coliseum wanted blood.\n\nWith Syndication + ${this.money(100000000000)}, you can buy the boat and escape… to Sun God Speedway.`;
+          this.openModal('A New Horizon', msg);
         }
 
-        function normalizeAngle(a) {
-            while (a > Math.PI) a -= Math.PI * 2;
-            while (a < -Math.PI) a += Math.PI * 2;
-            return a;
+        // final unlock placeholder
+        if (this.story.sunUnlocked && !this.story.finalUnlocked && hasS && this.wallet >= 100000000000000) {
+          this.story.finalUnlocked = true;
+          this.openModal(
+            'The Next Mode Awakens',
+            `You’ve hit ${this.money(100000000000000)} with Syndication.\n\nThe next mode is unlocked (placeholder for now).`
+          );
+        }
+      }
+
+      updateStoryUI() {
+        if (this.mode !== 'STORY') return;
+        const synd = this.syndicationStatus();
+
+        const lines = [];
+        if (!synd.hasAny) {
+          lines.push(`• Earn Syndication: own 100% of a roster in any track.`);
+        } else {
+          lines.push(`• Syndication achieved (${synd.details.join(', ')})`);
         }
 
-        // --- Logic Classes ---
-        class Item {
-            constructor(name, icon, value, type='item', contents=[]) {
-                this.id = Math.random().toString(36).substr(2, 9);
-                this.name = name; this.icon = icon; this.value = value;
-                this.type = type; this.contents = contents; this.searched = false; this.sold = false;
-            }
+        if (!this.story.timeMachineUnlocked) {
+          lines.push(`• Reach ${this.money(100000000)} to unlock the Time Machine.`);
+        } else if (!this.story.eraChoiceMade) {
+          lines.push(`• Use the Time Machine: choose Past or Future.`);
+        } else if (!this.story.sunUnlocked) {
+          lines.push(`• Reach ${this.money(100000000000)} to unlock Sun God Speedway.`);
+        } else if (!this.story.finalUnlocked) {
+          lines.push(`• Reach ${this.money(100000000000000)} to unlock the next mode.`);
+        } else {
+          lines.push(`• Final unlock achieved. (Next mode: coming soon)`);
         }
 
-        class InventorySystem {
-            constructor() { this.items = []; this.init(); }
-            init() {
-                const walletContents = [];
-                if(Math.random()>0.1) walletContents.push(new Item("Cash", "💵", Math.floor(Math.random()*40)+5));
-                if(Math.random()>0.5) walletContents.push(new Item("Credit Card", "💳", Math.floor(Math.random()*500)+100));
-                if(Math.random()>0.8) walletContents.push(new Item("Platinum Card", "💳", 2500));
-                walletContents.push(new Item("Gym Card", "🆔", 0));
-                this.items.push(new Item("Wallet", "👛", 25, 'container', walletContents));
+        this.elStoryObjectivesMini.textContent = lines.join('\n');
+      }
 
-                const jacketContents = [];
-                if(Math.random()>0.95) jacketContents.push(new Item("Porsche Key", "🔑", 8500));
-                else jacketContents.push(new Item("Civic Key", "🔑", 800));
-                jacketContents.push(new Item("Lint", "☁️", 0));
-                this.items.push(new Item("Leather Jacket", "🧥", 150, 'container', jacketContents));
-                this.items.push(new Item("Watch", "⌚", Math.random()>0.9 ? 12000 : 15));
-                this.items.push(new Item("Jordans", "👟", 150));
+      showStoryHub() {
+        const synd = this.syndicationStatus();
+        const actions = [];
+
+        // time machine action (choice)
+        if (this.story.timeMachineUnlocked && !this.story.eraChoiceMade) {
+          actions.push({
+            label: 'Use Time Machine → FUTURE (Neon Nights)',
+            className: 'bg-fuchsia-700 hover:bg-fuchsia-600',
+            onClick: () => {
+              this.story.eraChoiceMade = true;
+              this.story.chosenEra = 'future';
+              this.story.unlocked.add('neon');
+              this.closeModal();
+              this.renderTrackMenu();
+              this.updateStoryUI();
+              this.openModal('Future Selected', 'Neon Nights is now unlocked.\n\nBuild the empire. Next threshold: $100,000,000,000 + Syndication.');
             }
+          });
+          actions.push({
+            label: 'Use Time Machine → PAST (Racing Ruins)',
+            className: 'bg-stone-700 hover:bg-stone-600',
+            onClick: () => {
+              this.story.eraChoiceMade = true;
+              this.story.chosenEra = 'past';
+              this.story.unlocked.add('ruins');
+              this.closeModal();
+              this.renderTrackMenu();
+              this.updateStoryUI();
+              this.openModal('Past Selected', 'Racing Ruins is now unlocked.\n\nSurvive the coliseum. Next threshold: $100,000,000,000 + Syndication.');
+            }
+          });
         }
 
-        class Horse {
-            constructor(name, id, track) {
-                this.id = track + "_" + id; 
-                this.name = name;
-                this.speed = 60 + Math.random() * 35;
-                this.stamina = 40 + Math.random() * 55;
-                this.acceleration = 50 + Math.random() * 45;
-                this.consistency = 0.5 + Math.random() * 0.5;
-                this.perception = 30 + Math.random() * 70; 
-                this.trainingLevel = 0; 
-
-                // Derby specific
-                this.x = 0; this.y = 0; this.angle = 0;
-                this.hp = 0; this.maxHp = 0;
-                this.isDead = false;
-                this.stunTimer = 0;
-                this.wobble = 0; 
-                this.state = 'HUNT';
-                this.actionTimer = 0; 
-                this.targetId = null;
-                // Derby Upgrades - Changed to object tracking
-                this.upgrades = { speed: false, accel: false, armor: false, weapon: false };
-                this.weaponLevel = 0; // Keep for compatibility with render logic, but controlled by upgrades.weapon
-            }
+        // allow unlocking the other era later (same TM1 requirement)
+        if (this.story.timeMachineUnlocked && this.story.eraChoiceMade) {
+          const canUnlockOther = (this.story.chosenEra === 'future' && !this.story.unlocked.has('ruins'))
+                              || (this.story.chosenEra === 'past'   && !this.story.unlocked.has('neon'));
+          if (canUnlockOther) {
+            actions.push({
+              label: 'Unlock the other era too',
+              className: 'bg-indigo-600 hover:bg-indigo-500',
+              onClick: () => {
+                if (this.story.chosenEra === 'future') this.story.unlocked.add('ruins');
+                else this.story.unlocked.add('neon');
+                this.closeModal();
+                this.renderTrackMenu();
+                this.openModal('Era Expanded', 'Both Neon Nights and Racing Ruins are now unlocked.');
+              }
+            });
+          }
         }
 
-        class TrainingGame {
-            constructor(gameInstance, horse) {
-                this.game = gameInstance; this.horse = horse;
-                this.canvas = document.getElementById('training-canvas'); this.ctx = this.canvas.getContext('2d');
-                this.active = false; this.jumps = 0; this.lives = 5; this.gameSpeed = 6; this.gravity = 0.6; this.lift = -10;
-                this.player = { x: 50, y: 0, w: 40, h: 40, dy: 0, grounded: false }; this.hurdles = []; this.frameCount = 0;
-                this.boundJump = this.jump.bind(this);
-                this.canvas.addEventListener('touchstart', this.boundJump); this.canvas.addEventListener('mousedown', this.boundJump);
-                window.addEventListener('keydown', (e) => { if(e.code==='Space') this.boundJump(); });
+        // Sun God unlocked: show flavor action
+        if (this.story.sunUnlocked) {
+          actions.push({
+            label: 'Story Note (Sun God unlocked)',
+            className: 'bg-amber-700 hover:bg-amber-600',
+            onClick: () => {
+              this.closeModal();
+              this.openModal(
+                'Sun God Speedway',
+                `Unlocked.\n\nNext threshold: ${this.money(100000000000000)} + Syndication to unlock the next mode (placeholder).`
+              );
             }
-            start() { this.active = true; this.resize(); this.player.y = this.canvas.height - 50; this.hurdles = []; this.jumps = 0; this.lives = 5; this.updateUI(); this.loop(); }
-            resize() { this.canvas.width = this.canvas.parentElement.clientWidth; this.canvas.height = 300; this.groundY = this.canvas.height - 40; }
-            jump(e) { if(!this.active) return; if(e) e.preventDefault(); if(this.player.grounded) { this.player.dy = this.lift; this.player.grounded = false; } }
-            loop() { if(!this.active) return; this.update(); this.draw(); requestAnimationFrame(() => this.loop()); }
-            update() {
-                this.frameCount++; this.player.dy += this.gravity; this.player.y += this.player.dy;
-                if(this.player.y > this.groundY - this.player.h) { this.player.y = this.groundY - this.player.h; this.player.dy = 0; this.player.grounded = true; }
-                if(this.frameCount % 90 === 0) this.hurdles.push({ x: this.canvas.width, w: 20, h: 40, passed: false });
-                for(let i = this.hurdles.length - 1; i >= 0; i--) {
-                    let h = this.hurdles[i]; h.x -= this.gameSpeed;
-                    if (this.player.x < h.x + h.w && this.player.x + this.player.w > h.x && this.player.y < this.groundY && this.player.y + this.player.h > this.groundY - h.h) {
-                        this.lives--; this.hurdles.splice(i, 1); this.updateUI(); if(this.lives <= 0) this.end(false); continue;
-                    }
-                    if(!h.passed && h.x + h.w < this.player.x) { h.passed = true; this.jumps++; this.updateUI(); if(this.jumps >= 10) this.end(true); }
-                    if(h.x + h.w < 0) this.hurdles.splice(i, 1);
-                }
-            }
-            draw() {
-                const ctx = this.ctx;
-                ctx.fillStyle = '#81D4FA'; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-                ctx.fillStyle = '#4CAF50'; ctx.fillRect(0, this.groundY, this.canvas.width, 40);
-                ctx.font = '30px Arial'; ctx.fillText('🐎', this.player.x, this.player.y + 30);
-                ctx.fillStyle = '#d32f2f';
-                this.hurdles.forEach(h => { ctx.fillRect(h.x, this.groundY - h.h, h.w, h.h); ctx.fillStyle = '#fff'; ctx.fillRect(h.x, this.groundY - h.h, h.w, 5); ctx.fillStyle = '#d32f2f'; });
-            }
-            updateUI() { document.getElementById('t-jumps').innerText = this.jumps; document.getElementById('t-lives').innerText = this.lives; }
-            end(success) { this.active = false; this.game.finishTraining(success, this.horse); }
+          });
         }
 
-        class Game {
-            constructor() {
-                this.wallet = 20000000; 
-                this.horses = [];
-                this.currentRaceHorses = [];
-                this.bets = {};
-                this.state = 'MENU';
-                this.activeTrack = 'vibe';
-                this.derbyRaceCount = 0;
-                this.vibeRaceCount = 0; 
-                
-                this.syndicates = {
-                    vibe: { partneredHorses: new Set(), racesSinceFull: 0 },
-                    neon: { partneredHorses: new Set(), racesSinceFull: 0 },
-                    ruins: { partneredHorses: new Set(), racesSinceFull: 0 },
-                    maya: { partneredHorses: new Set(), racesSinceFull: 0 },
-                    derby: { partneredHorses: new Set(), racesSinceFull: 0 }
-                };
-                
-                this.activeRig = null; 
-                this.currentPicksRemaining = 0;
-                this.upsetHorseId = null; 
-                this.selectedRigTarget = null;
-                
-                this.particles = [];
-                this.floatingTexts = [];
-                
-                this.inventory = new InventorySystem();
-                this.adRenderer = new AdRenderer(this);
-                this.canvas = document.getElementById('race-canvas');
-                this.ctx = this.canvas.getContext('2d');
-                this.raceDistance = 1000;
-                
-                window.addEventListener('resize', () => this.resizeCanvas());
-                this.resizeCanvas();
-                this.updateUI();
-            }
-
-            get currentSyndicate() { return this.syndicates[this.activeTrack]; }
-
-            resizeCanvas() {
-                const container = document.getElementById('game-container');
-                this.canvas.width = container.clientWidth;
-                this.canvas.height = this.canvas.width * 0.6;
-                if(this.state === 'RACING' && !this.animationFrameId) this.drawRace();
-            }
-
-            selectTrack(trackId) {
-                this.activeTrack = trackId;
-                this.initHorses();
-                this.setupRace();
-            }
-
-            returnToMenu() {
-                this.state = 'MENU';
-                this.switchScreen('screen-menu');
-            }
-
-            initHorses() {
-                let names = NAMES_VIBE;
-                if(this.activeTrack === 'neon') names = NAMES_NEON;
-                else if(this.activeTrack === 'ruins') names = NAMES_RUINS;
-                else if(this.activeTrack === 'maya') names = NAMES_MAYA;
-                else if(this.activeTrack === 'derby') names = NAMES_DERBY;
-                
-                let limit = this.activeTrack === 'derby' ? 20 : 30;
-                let usedNames = names.slice(0, limit);
-                this.horses = usedNames.map((n, i) => new Horse(n, i, this.activeTrack));
-            }
-
-            getCommentLine(type, horseName = "") {
-                let trackComments = COMMENTARY[this.activeTrack];
-                if (!trackComments) trackComments = COMMENTARY['vibe'];
-                let options = trackComments[type];
-                if (!options) return ""; 
-                if (Array.isArray(options)) {
-                    let choice = options[Math.floor(Math.random() * options.length)];
-                    return choice.replace("{name}", horseName);
-                } else {
-                    return options.replace("{name}", horseName);
-                }
-            }
-
-            setCommentary(text) {
-                document.getElementById('commentary').innerText = text;
-                document.getElementById('commentary').style.transform = "scale(1.1)";
-                setTimeout(() => document.getElementById('commentary').style.transform = "scale(1)", 100);
-            }
-
-            setupRace() {
-                this.generateField();
-                const syn = this.currentSyndicate;
-                const rosterSize = this.activeTrack === 'derby' ? 20 : 30;
-                if(syn.partneredHorses.size === rosterSize) {
-                    syn.racesSinceFull++;
-                    if(syn.racesSinceFull % 5 === 0) {
-                        this.openRiggingScreen();
-                        return;
-                    }
-                }
-                this.activeRig = null; 
-                this.finalizeRaceSetup();
-            }
-            
-            generateField() {
-                let pool = [...this.horses].sort(() => 0.5 - Math.random());
-                let fieldSize = 8;
-                if(this.activeTrack === 'ruins') fieldSize = 5;
-                if(this.activeTrack === 'derby') fieldSize = 5;
-
-                this.currentRaceHorses = pool.slice(0, fieldSize);
-                let totalPower = 0;
-
-                const w = this.canvas.width; const h = this.canvas.height;
-                const cx = w/2; const cy = h/2;
-                const spawnRadius = Math.min(w, h) / 2 - 40;
-
-                this.currentRaceHorses.forEach((h_inst, i) => {
-                    h_inst.lane = i; h_inst.raceColor = COLORS[i % COLORS.length];
-                    h_inst.currentDistance = 0; h_inst.currentSpeed = 0;
-                    h_inst.finished = false; h_inst.finishRank = 0;
-                    h_inst.isDead = false; h_inst.stunTimer = 0;
-                    h_inst.state = 'HUNT'; h_inst.actionTimer = Math.floor(Math.random() * 60); h_inst.targetId = null;
-                    h_inst.wobble = 0;
-                    
-                    let baseSpeed = h_inst.speed + (h_inst.trainingLevel * 10);
-                    let baseAccel = h_inst.acceleration + (h_inst.trainingLevel * 10);
-                    
-                    if(this.activeTrack === 'derby') {
-                        // Re-calc power with updated upgrades
-                        let speedMod = h_inst.upgrades.speed ? 30 : 0;
-                        let accelMod = h_inst.upgrades.accel ? 30 : 0;
-                        let armorMod = h_inst.upgrades.armor ? 30 : 0;
-
-                        h_inst.power = ((baseSpeed+speedMod) * 1.0) + ((baseAccel+accelMod) * 1.5) + ((h_inst.stamina+armorMod) * 1.5) + (h_inst.perception * 0.5);
-                        
-                        let angle = (i / fieldSize) * Math.PI * 2;
-                        h_inst.x = cx + Math.cos(angle) * spawnRadius;
-                        h_inst.y = cy + Math.sin(angle) * spawnRadius;
-                        h_inst.angle = angle + Math.PI + (Math.random() - 0.5); 
-                        h_inst.maxHp = (h_inst.stamina + armorMod) * 2 + 100;
-                        h_inst.hp = h_inst.maxHp;
-                    } else {
-                        h_inst.power = (baseSpeed * 1.5) + (baseAccel * 1.0) + (h_inst.stamina * 0.8);
-                    }
-                    totalPower += h_inst.power;
-                });
-
-                this.currentRaceHorses.forEach(h_inst => {
-                    let winProb = h_inst.power / totalPower;
-                    let odds = 0.9 / winProb; 
-                    if(odds < 1.1) odds = 1.1;
-                    if(odds > 50) odds = 50;
-                    h_inst.odds = Math.round(odds * 10) / 10;
-                });
-            }
-
-            finalizeRaceSetup() {
-                this.bets = {};
-                this.currentRaceHorses.forEach(h => this.bets[h.id] = 0);
-                this.updateBettingScreen();
-                this.switchScreen('screen-betting');
-                
-                let rNames = ["Regret Stakes", "Bad Decision Derby", "Alimony Cup"];
-                if(this.activeTrack === 'neon') rNames = ["Cyber Prix", "Neon Dash", "Quantum Cup"];
-                else if(this.activeTrack === 'ruins') rNames = ["Caesar's Challenge", "Gladiator Gauntlet", "Spartan Sprint"];
-                else if(this.activeTrack === 'maya') rNames = ["Temple Run", "Jungle Rumble", "Sacrificial Sprint", "Gold Rush"];
-                else if(this.activeTrack === 'derby') rNames = ["The Jesus Jam", "Sunday Service Smash", "Crusade Carnage"];
-                
-                document.getElementById('race-name').innerText = rNames[Math.floor(Math.random()*rNames.length)];
-                
-                const canvas = document.getElementById('race-canvas');
-                if(this.activeTrack === 'neon') {
-                    document.getElementById('race-distance').innerText = "3 Laps • Light Cycle";
-                    canvas.style.background = "#050510";
-                } else if(this.activeTrack === 'ruins') {
-                    document.getElementById('race-distance').innerText = "3 Laps • Chariots";
-                    canvas.style.background = "#5d4037"; 
-                } else if(this.activeTrack === 'maya') {
-                    document.getElementById('race-distance').innerText = "1200m • Jungle Drag";
-                    canvas.style.background = "#2e3b2f"; 
-                } else if(this.activeTrack === 'derby') {
-                    document.getElementById('race-distance').innerHTML = "Last Car Standing <br><span style='font-size:0.7em;color:#aaa;'>Sponsored by Schlector Lite™</span>";
-                    canvas.style.background = "#4e342e";
-                } else {
-                    document.getElementById('race-distance').innerText = "1000m • Mud Track";
-                    canvas.style.background = "#1b261b";
-                }
-
-                this.validateStartButton();
-
-                const synStatus = document.getElementById('syndicate-status');
-                const rosterSize = this.activeTrack === 'derby' ? 20 : 30;
-                if(this.currentSyndicate.partneredHorses.size === rosterSize) synStatus.style.display = 'block';
-                else synStatus.style.display = 'none';
-                
-                if(this.currentSyndicate.partneredHorses.size > 0) {
-                    const btnStable = document.getElementById('btn-stable');
-                    btnStable.style.display = 'block';
-                    btnStable.innerText = this.activeTrack === 'derby' ? "Garage" : "Stable";
-                }
-                else document.getElementById('btn-stable').style.display = 'none';
-            }
-
-            // --- Stable / Garage Logic ---
-            openStable() {
-                this.switchScreen('screen-stable');
-                const list = document.getElementById('stable-list'); list.innerHTML = '';
-                document.getElementById('stable-title').innerText = this.activeTrack === 'derby' ? "The Body Shop" : "My Stable";
-                
-                const myHorses = this.horses.filter(h => this.currentSyndicate.partneredHorses.has(h.id));
-                
-                myHorses.forEach(h => {
-                    const div = document.createElement('div'); div.className = 'stable-item';
-                    
-                    if (this.activeTrack === 'derby') {
-                        const makeBtn = (type, label) => {
-                            const owned = h.upgrades[type];
-                            const costTxt = owned ? "OWNED" : "$10M";
-                            const disabled = owned ? "disabled" : "";
-                            const style = owned ? "border-color:#69f0ae; color:#69f0ae;" : "";
-                            return `<button class="upgrade-btn" ${disabled} onclick="game.buyDerbyUpgrade('${h.id}', '${type}')" style="${style}"><span class="up-name">${label}</span><span class="up-cost">${costTxt}</span></button>`;
-                        };
-
-                        div.innerHTML = `
-                            <div class="stable-header">
-                                <div><strong>${h.name}</strong></div>
-                                <div style="font-size:0.8rem; color:#aaa;">Mods: ${Object.values(h.upgrades).filter(Boolean).length}/4</div>
-                            </div>
-                            <div class="upgrade-grid">
-                                ${makeBtn('speed', 'V8 Engine')}
-                                ${makeBtn('accel', 'Nitro Inj.')}
-                                ${makeBtn('armor', 'Tank Plate')}
-                                ${makeBtn('weapon', 'Spikes')}
-                            </div>
-                        `;
-                    } else {
-                        div.innerHTML = `<div><strong>${h.name}</strong><br><span style="font-size:0.8rem; color:#aaa;">Level ${h.trainingLevel}</span></div><button class="train-btn" onclick="game.startTraining('${h.id}')">Train ($1M)</button>`;
-                    }
-                    list.appendChild(div);
-                });
-            }
-            closeStable() { this.switchScreen('screen-betting'); }
-            
-            // Standard Training
-            startTraining(horseId) {
-                if(this.wallet < 1000000) { alert("Short on cash."); return; }
-                this.wallet -= 1000000; this.updateUI();
-                const horse = this.horses.find(h => h.id === horseId);
-                this.switchScreen('screen-training');
-                this.trainingGame = new TrainingGame(this, horse);
-                setTimeout(() => this.trainingGame.start(), 500);
-            }
-            finishTraining(success, horse) {
-                if(success) { horse.trainingLevel++; this.showModal(`Success! ${horse.name} updated!`); } 
-                else { this.showModal(`Failed! Crashed. $1M lost.`); }
-                this.openStable();
-            }
-
-            // Derby Upgrades
-            buyDerbyUpgrade(horseId, type) {
-                const cost = 10000000; 
-                
-                const car = this.horses.find(h => h.id === horseId);
-                if (car.upgrades[type]) { return; } 
-                if (this.wallet < cost) { alert("Need $10,000,000. You're short."); return; }
-                
-                this.wallet -= cost;
-                this.updateUI();
-                car.upgrades[type] = true;
-
-                if (type === 'speed') { car.speed += 30; this.showModal("V8 Engine Swapped! (+Speed)"); }
-                else if (type === 'accel') { car.acceleration += 30; this.showModal("Industrial Nitro! (+Accel)"); }
-                else if (type === 'armor') { car.stamina += 30; this.showModal("Tank Plating! (+HP)"); }
-                else if (type === 'weapon') { car.weaponLevel = 1; this.showModal("Death Spikes Welded! (+Damage)"); }
-                
-                this.openStable();
-            }
-
-            // --- Partnership Logic ---
-            checkPartnership() {
-                const maxPicks = Math.floor(this.wallet / 1000000);
-                const syn = this.currentSyndicate;
-                const currentPartners = syn.partneredHorses.size;
-                const totalHorses = this.activeTrack === 'derby' ? 20 : 30;
-                let picksToGive = maxPicks - currentPartners;
-                if (currentPartners + picksToGive > totalHorses) picksToGive = totalHorses - currentPartners;
-                if (picksToGive > 0) { this.offerPartnership(picksToGive); return true; }
-                return false;
-            }
-            offerPartnership(count) { this.currentPicksRemaining = count; this.switchScreen('screen-partnership'); this.renderPartnershipScreen(); }
-            renderPartnershipScreen() {
-                const list = document.getElementById('partnership-list'); const content = document.getElementById('letter-content');
-                if (this.currentPicksRemaining <= 0) { this.setupRace(); return; }
-                content.innerHTML = `<h3 style="text-align:center;">SYNDICATE OFFER</h3><p>Acquire stakes in <strong>${this.currentPicksRemaining}</strong> more entity(s).</p>`;
-                list.innerHTML = '';
-                const available = this.horses.filter(h => !this.currentSyndicate.partneredHorses.has(h.id));
-                if(available.length === 0) { this.setupRace(); return; }
-                available.forEach(h => {
-                    const div = document.createElement('div'); div.className = 'partner-option';
-                    div.innerHTML = `<span>${h.name}</span> <span style="color:#aaa;">Invest</span>`;
-                    div.onclick = () => this.acceptPartnership(h.id); list.appendChild(div);
-                });
-            }
-            acceptPartnership(horseId) {
-                this.currentSyndicate.partneredHorses.add(horseId); this.currentPicksRemaining--;
-                const rosterSize = this.activeTrack === 'derby' ? 20 : 30;
-                if(this.currentPicksRemaining > 0 && this.currentSyndicate.partneredHorses.size < rosterSize) { this.renderPartnershipScreen(); } 
-                else { this.showModal(`Partnership agreement(s) signed.`); this.setupRace(); }
-            }
-
-            // --- Rigging Logic ---
-            openRiggingScreen() {
-                this.switchScreen('screen-rigging');
-                const list = document.getElementById('rig-list'); list.innerHTML = '';
-                document.getElementById('rig-actions').classList.remove('active');
-                
-                // Show Correct Options
-                if(this.activeTrack === 'derby') {
-                    document.getElementById('rig-opts-derby').style.display = 'block';
-                    document.getElementById('rig-opts-standard').style.display = 'none';
-                } else {
-                    document.getElementById('rig-opts-derby').style.display = 'none';
-                    document.getElementById('rig-opts-standard').style.display = 'block';
-                }
-
-                this.selectedRigTarget = null;
-                this.currentRaceHorses.forEach(h => {
-                    const el = document.createElement('div'); el.className = 'rig-horse';
-                    el.innerHTML = `<div>${h.name}</div><div style="font-size:0.8rem; color:#888;">${h.odds}x</div>`;
-                    el.onclick = () => {
-                        this.selectedRigTarget = h;
-                        document.querySelectorAll('.rig-horse').forEach(d => d.classList.remove('selected'));
-                        el.classList.add('selected'); document.getElementById('rig-actions').classList.add('active');
-                    };
-                    list.appendChild(el);
-                });
-            }
-            applyRig(type) {
-                try {
-                    if(type === 'NONE') {
-                        this.activeRig = null;
-                    } else if (type === 'STEROIDS') {
-                        if(this.wallet >= 50000) { 
-                            this.wallet -= 50000; 
-                            this.activeRig = { horseId: this.selectedRigTarget.id, type: 'STEROIDS' }; 
-                        } else { 
-                            alert("Not enough cash."); return; 
-                        }
-                    } else if (type === 'DIVE') { 
-                        this.activeRig = { horseId: this.selectedRigTarget.id, type: 'DIVE' }; 
-                    }
-                    this.updateUI(); 
-                    this.prepareField(); // Re-apply rigs
-                    this.finalizeRaceSetup(); 
-                } catch(e) {
-                    console.error("Rigging failed:", e);
-                    this.finalizeRaceSetup(); 
-                }
-            }
-
-            // --- Betting UI Updates ---
-            updateBettingScreen() {
-                const list = document.getElementById('betting-list'); list.innerHTML = '';
-                const syn = this.currentSyndicate;
-                this.currentRaceHorses.forEach(h => {
-                    const isPartner = syn.partneredHorses.has(h.id);
-                    const card = document.createElement('div');
-                    card.className = 'horse-card'; card.style.borderLeftColor = h.raceColor;
-                    
-                    let icon = '🏇';
-                    if(this.activeTrack==='neon') icon = '🏍️';
-                    if(this.activeTrack==='ruins') icon = '🏛️';
-                    if(this.activeTrack==='maya') icon = '🦙';
-                    if(this.activeTrack==='derby') icon = '🚙';
-
-                    let subtitle = `Lane ${h.lane + 1}`;
-                    if(this.activeTrack==='derby') subtitle = `HP: ${Math.floor(h.maxHp)}`;
-
-                    card.innerHTML = `
-                        ${isPartner ? '<div class="partner-badge">STAKE</div>' : ''}
-                        <div class="horse-info">
-                            <div style="font-size:1.5rem;">${icon}</div>
-                            <div class="horse-details">
-                                <span class="horse-name" style="${isPartner ? 'color:#FFD700' : ''}">${h.name}</span>
-                                <span class="horse-stats">${subtitle}</span>
-                            </div>
-                        </div>
-                        <div class="bet-interface">
-                            <span class="horse-odds">${h.odds.toFixed(1)}x</span>
-                            <input type="number" pattern="[0-9]*" inputmode="numeric" class="bet-input" placeholder="0" oninput="game.handleBetInput('${h.id}', this.value)" onclick="this.select()">
-                        </div>
-                    `;
-                    list.appendChild(card);
-                });
-            }
-            handleBetInput(id, val) {
-                let amount = parseInt(val); if (isNaN(amount) || amount < 0) amount = 0;
-                this.bets[id] = amount; this.validateStartButton();
-            }
-            validateStartButton() {
-                let total = Object.values(this.bets).reduce((a, b) => a + b, 0);
-                const btn = document.getElementById('btn-start-race');
-                document.getElementById('total-bets-display').innerText = '$' + total.toLocaleString();
-                if (total > this.wallet) { btn.disabled = true; btn.innerText = "Broke"; }
-                else { btn.disabled = false; btn.innerText = total > 0 ? "Gamble!" : (this.activeTrack==='derby'?"Start!":"Race!"); }
-            }
-            updateUI() { document.getElementById('wallet-amount').innerText = this.wallet.toLocaleString(); }
-
-            startRace() {
-                let total = Object.values(this.bets).reduce((a, b) => a + b, 0);
-                if (total > this.wallet) return;
-                this.wallet -= total; this.updateUI();
-                this.state = 'RACING'; this.switchScreen('screen-racing');
-                this.resizeCanvas();
-                this.finishedCount = 0; this.raceFrame = 0;
-                this.deadCount = 0; 
-                this.derbyOver = false;
-                this.victoryTimer = 0;
-                this.resultsTriggered = false;
-                this.particles = []; 
-                this.floatingTexts = [];
-
-                if(this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
-                
-                this.upsetHorseId = null;
-                if(Math.random() < 0.10) { 
-                    const longshots = [...this.currentRaceHorses].sort((a,b) => b.odds - a.odds).slice(0, 3);
-                    if(longshots.length > 0) this.upsetHorseId = longshots[Math.floor(Math.random() * longshots.length)].id;
-                }
-
-                this.setCommentary(this.getCommentLine('ready'));
-                setTimeout(() => { 
-                    this.setCommentary(this.getCommentLine('start')); 
-                    this.runRaceLoop(); 
-                }, 1000);
-            }
-
-            runRaceLoop() {
-                if (this.state !== 'RACING') return;
-                this.raceFrame++;
-
-                if (this.activeTrack === 'derby') {
-                    this.updateDerbyPhysics();
-                    this.updateParticles(); 
-                } else {
-                    this.updateStandardPhysics();
-                }
-
-                this.drawRace();
-
-                let complete = false;
-                if(this.activeTrack === 'derby') complete = this.resultsTriggered;
-                else complete = (this.finishedCount === this.currentRaceHorses.length);
-
-                if (complete) {
-                     if(this.activeTrack !== 'derby') setTimeout(() => this.finishRace(), 1000);
-                     return;
-                }
-                else this.animationFrameId = requestAnimationFrame(() => this.runRaceLoop());
-            }
-
-            // --- Particle System ---
-            updateParticles() {
-                for(let i = this.particles.length - 1; i >= 0; i--) {
-                    let p = this.particles[i];
-                    if(p.type === 'panel') {
-                        p.x += p.vx; p.y += p.vy;
-                        p.vx *= 0.92; p.vy *= 0.92; 
-                        p.angle += p.rot; p.rot *= 0.95;
-                    } else {
-                        p.x += p.vx; p.y += p.vy; p.life--;
-                        if(p.type === 'smoke') { p.size += 0.2; }
-                        if(p.life <= 0) this.particles.splice(i, 1);
-                    }
-                }
-            }
-
-            // --- Standard Physics ---
-            updateStandardPhysics() {
-                let speedDivisor = 12; let accelDivisor = 400;
-                if (this.activeTrack === 'neon') speedDivisor = 15; 
-                else if (this.activeTrack === 'ruins') { speedDivisor = 25; accelDivisor = 600; }
-
-                this.currentRaceHorses.forEach(h => {
-                    if (h.finished) return;
-                    let target = (h.speed + (h.trainingLevel*5)) / speedDivisor; 
-                    let wobble = (Math.random() - 0.5) * (2 - h.consistency);
-                    let currentAccel = h.acceleration + (h.trainingLevel*5);
-
-                    if(this.activeRig && h.id === this.activeRig.horseId) {
-                        if(this.activeRig.type === 'STEROIDS') { target *= 1.5; currentAccel *= 1.5; }
-                        else if(this.activeRig.type === 'DIVE') { target *= 0.6; }
-                    }
-                    if(this.upsetHorseId === h.id) { target *= 1.35; currentAccel *= 1.2; }
-                    if (h.currentSpeed < target) h.currentSpeed += (currentAccel / accelDivisor); 
-                    if (h.currentDistance > this.raceDistance * 0.75) {
-                        let fatigue = (this.raceDistance - h.currentDistance) / (h.stamina * 2);
-                        if (this.upsetHorseId === h.id) fatigue = 1;
-                        if (fatigue < 1) h.currentSpeed *= 0.985;
-                    }
-                    let move = h.currentSpeed + wobble;
-                    if (move < 0.2) move = 0.2;
-                    h.currentDistance += move;
-                    if (h.currentDistance >= this.raceDistance) {
-                        h.currentDistance = this.raceDistance; h.finished = true; this.finishedCount++; h.finishRank = this.finishedCount;
-                        if(h.finishRank === 1) this.setCommentary(this.getCommentLine('win', h.name));
-                    }
-                });
-
-                // Periodic Standard Commentary
-                let leader = [...this.currentRaceHorses].sort((a,b) => b.currentDistance - a.currentDistance)[0];
-                if(this.raceFrame % 60 === 0 && this.finishedCount === 0) {
-                    this.setCommentary(this.getCommentLine('mid', leader.name));
-                }
-            }
-
-            // --- Derby Physics ---
-            updateDerbyPhysics() {
-                const w = this.canvas.width; const h = this.canvas.height;
-                const cx = w/2; const cy = h/2;
-                const carRadius = 12;
-
-                let alive = this.currentRaceHorses.filter(c => c.hp > 0);
-                
-                // VICTORY LAP LOGIC
-                if (alive.length <= 1 || this.derbyOver) {
-                    if(!this.derbyOver) {
-                        this.derbyOver = true;
-                        if(alive.length === 1) {
-                            alive[0].finished = true; alive[0].finishRank = 1;
-                            this.setCommentary(this.getCommentLine('win', alive[0].name));
-                        } else { this.setCommentary("MUTUAL DESTRUCTION!"); }
-                    }
-                    
-                    this.victoryTimer++;
-                    let winner = alive[0];
-                    
-                    if(winner) {
-                        // Orbit Cross
-                        let d = Math.hypot(cx - winner.x, cy - winner.y);
-                        let a = Math.atan2(winner.y - cy, winner.x - cx); 
-                        let targetAngle = a + Math.PI/2 + (d - 120)*0.02; 
-                        
-                        winner.angle = lerpAngle(winner.angle, targetAngle, 0.08);
-                        winner.currentSpeed = 2;
-                        winner.x += Math.cos(winner.angle) * winner.currentSpeed;
-                        winner.y += Math.sin(winner.angle) * winner.currentSpeed;
-
-                        if(this.victoryTimer % 5 === 0) {
-                            this.particles.push({
-                                x: winner.x, y: winner.y, vx: (Math.random()-0.5), vy: (Math.random()-0.5),
-                                life: 20, maxLife: 20, color: 'rgba(255,255,255,0.3)', size: 5, type: 'smoke'
-                            });
-                        }
-                        
-                        // Push dead cars out of the way gracefully
-                        this.currentRaceHorses.forEach(other => {
-                            if(winner.id === other.id) return;
-                            let dist = Math.hypot(winner.x - other.x, winner.y - other.y);
-                            if(dist < carRadius * 2) {
-                                let overlap = (carRadius * 2) - dist;
-                                let nx = (winner.x - other.x) / dist; let ny = (winner.y - other.y) / dist;
-                                other.x -= nx * overlap; other.y -= ny * overlap;
-                            }
-                        });
-
-                        // Fireworks Finale! (Winner Color)
-                        if(this.victoryTimer % 8 === 0) {
-                            let deadCars = this.currentRaceHorses.filter(c => c.hp <= 0);
-                            deadCars.forEach(boomCar => {
-                                if (Math.random() > 0.5) { 
-                                    for(let p=0; p<40; p++) {
-                                        let angle = Math.random() * Math.PI * 2;
-                                        let speed = Math.random() * 8 + 2;
-                                        this.particles.push({ 
-                                            x: boomCar.x, y: boomCar.y, 
-                                            vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
-                                            life: 20 + Math.random()*20, maxLife: 40, 
-                                            color: Math.random() > 0.2 ? winner.raceColor : '#ffffff', 
-                                            size: 2+Math.random()*4, type: 'fire' 
-                                        });
-                                    }
-                                }
-                            });
-                        }
-                    } else {
-                        // Mutual Destruction sparks
-                        if(this.victoryTimer % 15 === 0) {
-                            let deadCars = this.currentRaceHorses.filter(c => c.hp <= 0);
-                            if(deadCars.length > 0) {
-                                let boomCar = deadCars[Math.floor(Math.random() * deadCars.length)];
-                                for(let p=0; p<20; p++) {
-                                    this.particles.push({ x: boomCar.x, y: boomCar.y, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8,
-                                        life: 10 + Math.random()*20, maxLife: 30, color: '#ffeb3b', size: 3+Math.random()*4, type: 'fire' });
-                                }
-                            }
-                        }
-                    }
-
-                    if (this.victoryTimer > 250 && !this.resultsTriggered) { this.resultsTriggered = true; this.finishRace(); }
-                    return; 
-                }
-
-                // NORMAL COMBAT PHYSICS
-                this.currentRaceHorses.forEach(car => {
-                    if (car.hp <= 0) return; 
-
-                    let maxSpeed = (car.speed + (car.trainingLevel*5)) / 25;
-                    let accel = (car.acceleration + (car.trainingLevel*5)) / 1000;
-                    
-                    // Modifiers for Derby upgrades
-                    if(car.upgrades.speed) maxSpeed *= 1.2;
-                    if(car.upgrades.accel) accel *= 1.2;
-
-                    // Rigging / Modifiers
-                    if(this.activeRig && car.id === this.activeRig.horseId) {
-                        if(this.activeRig.type === 'STEROIDS') { maxSpeed *= 1.5; accel *= 1.5; }
-                        else if(this.activeRig.type === 'DIVE') { car.hp -= 0.5; } 
-                    }
-                    if(this.upsetHorseId === car.id) { maxSpeed *= 1.3; accel *= 1.2; car.hp += 0.1; } 
-
-                    // Stun Override
-                    if(car.stunTimer > 0) {
-                        car.stunTimer--;
-                        car.currentSpeed *= 0.9;
-                        car.state = 'STUN';
-                    } 
-                    // Action State Machine
-                    else if (car.actionTimer > 0) {
-                        car.actionTimer--;
-                        if (car.state === 'REVERSE') {
-                            car.currentSpeed = -maxSpeed * 0.4;
-                            car.angle += (Math.random() - 0.5) * 0.1; 
-                        } else if (car.state === 'EVADE') {
-                            car.currentSpeed = maxSpeed * 0.7;
-                        }
-                    } 
-                    // Hunt Mode
-                    else {
-                        car.state = 'HUNT';
-                        
-                        if (!car.targetId || this.raceFrame % 45 === 0) {
-                            let potentialTargets = alive.filter(c => c.id !== car.id);
-                            if (potentialTargets.length > 0) {
-                                if (car.perception > 70 && alive.length > 2 && Math.random() > 0.4) {
-                                    potentialTargets.sort((a,b) => Math.hypot(b.x-car.x, b.y-car.y) - Math.hypot(a.x-car.x, a.y-car.y));
-                                } else {
-                                    potentialTargets.sort((a,b) => Math.hypot(a.x-car.x, a.y-car.y) - Math.hypot(b.x-car.x, b.y-car.y));
-                                }
-                                car.targetId = potentialTargets[0].id;
-                            }
-                        }
-
-                        let target = alive.find(c => c.id === car.targetId);
-                        
-                        if(target) {
-                            let distToTarget = Math.hypot(target.x - car.x, target.y - car.y);
-                            let targetAngle;
-
-                            // Evasion Logic
-                            let evadeForceX = 0; let evadeForceY = 0;
-                            alive.forEach(other => {
-                                if(car.id === other.id) return;
-                                let dx = other.x - car.x; let dy = other.y - car.y;
-                                let dist = Math.hypot(dx, dy);
-                                let otherDirX = Math.cos(other.angle); let otherDirY = Math.sin(other.angle);
-                                let dot = (dx * otherDirX + dy * otherDirY) / dist; 
-                                if(dot < -0.8 && dist < 120 && other.currentSpeed > 1) {
-                                    if (Math.random() < car.perception / 150) { 
-                                        evadeForceX += -otherDirY * 100 / dist; 
-                                        evadeForceY += otherDirX * 100 / dist;
-                                    }
-                                }
-                            });
-
-                            if (distToTarget < 80) {
-                                targetAngle = Math.atan2(target.y - car.y, target.x - car.x);
-                                car.currentSpeed += accel * 2; 
-                                car.angle = lerpAngle(car.angle, targetAngle, 0.15); 
-                            } else {
-                                let predX = target.x + (target.currentSpeed * Math.cos(target.angle)) * (car.perception/10);
-                                let predY = target.y + (target.currentSpeed * Math.sin(target.angle)) * (car.perception/10);
-                                let desiredX = (predX - car.x) + evadeForceX * 2;
-                                let desiredY = (predY - car.y) + evadeForceY * 2;
-                                targetAngle = Math.atan2(desiredY, desiredX) + car.wobble;
-                                car.angle = lerpAngle(car.angle, targetAngle, 0.04 + (car.perception/2500));
-                                if(car.currentSpeed < maxSpeed) car.currentSpeed += accel;
-                            }
-                        }
-                    }
-
-                    if(this.raceFrame % (40 + Math.floor(Math.random()*20)) === 0) { car.wobble = (Math.random() - 0.5) * 1.5; }
-                    car.wobble *= 0.95;
-
-                    car.x += Math.cos(car.angle) * car.currentSpeed;
-                    car.y += Math.sin(car.angle) * car.currentSpeed;
-
-                    let hitWall = false;
-                    if(car.x < carRadius) { car.x = carRadius; hitWall=true;}
-                    if(car.x > w - carRadius) { car.x = w - carRadius; hitWall=true;}
-                    if(car.y < carRadius) { car.y = carRadius; hitWall=true;}
-                    if(car.y > h - carRadius) { car.y = h - carRadius; hitWall=true;}
-
-                    if (hitWall && car.state === 'HUNT') {
-                        car.angle += Math.PI + (Math.random() - 0.5); 
-                        car.state = 'EVADE'; car.actionTimer = 20;
-                        car.currentSpeed = maxSpeed * 0.5;
-                    }
-
-                    // Collision Check 
-                    this.currentRaceHorses.forEach(other => {
-                        if(car.id === other.id) return;
-                        let dist = Math.hypot(car.x - other.x, car.y - other.y);
-                        
-                        if(dist < carRadius * 2) {
-                            let overlap = (carRadius * 2) - dist;
-                            let nx = (car.x - other.x) / dist; let ny = (car.y - other.y) / dist;
-                            
-                            let mass1 = car.isDead ? 10 : 1;
-                            let mass2 = other.isDead ? 10 : 1;
-                            let totalMass = mass1 + mass2;
-
-                            car.x += nx * overlap * (mass2/totalMass); car.y += ny * overlap * (mass2/totalMass);
-                            other.x -= nx * overlap * (mass1/totalMass); other.y -= ny * overlap * (mass1/totalMass);
-
-                            let angleToOther = Math.atan2(other.y - car.y, other.x - car.x);
-                            let relCar = Math.abs(normalizeAngle(angleToOther - car.angle)); 
-                            let relOther = Math.abs(normalizeAngle((angleToOther + Math.PI) - other.angle));
-
-                            const getZone = (rel) => { return rel < Math.PI/4 ? 'Front' : (rel > 3*Math.PI/4 ? 'Rear' : 'Side'); };
-                            let cZone = getZone(relCar);
-                            let oZone = getZone(relOther);
-
-                            let baseImpact = (Math.abs(car.currentSpeed) + Math.abs(other.currentSpeed)) * 2;
-                            if (baseImpact < 1) baseImpact = 1; 
-
-                            let carDmg = baseImpact * (other.power / car.power);
-                            let otherDmg = baseImpact * (car.power / other.power);
-                            
-                            // Apply Weapon Upgrade
-                            if(car.upgrades.weapon) otherDmg *= 1.5;
-                            if(other.upgrades.weapon) carDmg *= 1.5;
-
-                            let cMult = 1.0; let oMult = 1.0;
-                            if(cZone === 'Front' && oZone === 'Front') { cMult = 1.5; oMult = 1.5; }
-                            else {
-                                cMult = (cZone === 'Side') ? 1.25 : ((cZone === 'Rear') ? 0.8 : 1.0);
-                                oMult = (oZone === 'Side') ? 1.25 : ((oZone === 'Rear') ? 0.8 : 1.0);
-                            }
-
-                            if (!car.isDead && !other.isDead) {
-                                // Exactly 3% Crit Chance
-                                if(cZone === 'Front' && oZone === 'Side' && Math.random() < 0.03) {
-                                    oMult *= 2; other.stunTimer = 60;
-                                    this.floatingTexts.push({text:"CRIT!", x:other.x, y:other.y-20, life:60, color:'#FFD700'});
-                                    this.setCommentary(this.getCommentLine('crit'));
-                                }
-                                if(oZone === 'Front' && cZone === 'Side' && Math.random() < 0.03) {
-                                    cMult *= 2; car.stunTimer = 60;
-                                    this.floatingTexts.push({text:"CRIT!", x:car.x, y:car.y-20, life:60, color:'#FFD700'});
-                                    this.setCommentary(this.getCommentLine('crit'));
-                                }
-                                // HEAD ON
-                                if(cZone === 'Front' && oZone === 'Front' && baseImpact > 3) {
-                                     this.setCommentary(this.getCommentLine('headon'));
-                                }
-                            }
-
-                            if (!car.isDead) {
-                                car.hp -= (carDmg * cMult);
-                                if (carDmg * cMult > 2) { car.state = 'REVERSE'; car.actionTimer = 15 + Math.random() * 20; }
-                            }
-                            if (!other.isDead) {
-                                other.hp -= (otherDmg * oMult);
-                                if (otherDmg * oMult > 2) { other.state = 'REVERSE'; other.actionTimer = 15 + Math.random() * 20; }
-                            }
-
-                            car.angle += Math.PI/2 + (Math.random()*0.5);
-                            car.currentSpeed *= 0.5;
-                            if (!other.isDead) {
-                                other.angle += Math.PI/2 + (Math.random()*0.5);
-                                other.currentSpeed *= 0.5;
-                            }
-
-                            if(baseImpact > 5 && Math.random() > 0.4) {
-                                for(let i=0; i< (Math.random()>0.8?2:1); i++) {
-                                    this.particles.push({
-                                        x: car.x - (nx*10), y: car.y - (ny*10), vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10,
-                                        color: Math.random()>0.5 ? car.raceColor : other.raceColor,
-                                        size: 4 + Math.random()*4, type: 'panel', angle: Math.random()*Math.PI, rot: (Math.random()-0.5)*0.5
-                                    });
-                                }
-                            }
-
-                            if(car.hp <= 0 && !car.isDead) this.killCar(car);
-                            if(!other.isDead && other.hp <= 0) this.killCar(other);
-                        }
-                    });
-
-                    if (car.hp > 0 && car.hp < car.maxHp * 0.6 && this.raceFrame % 3 === 0) {
-                        let intensity = 1 - (car.hp / (car.maxHp * 0.6));
-                        this.particles.push({
-                            x: car.x, y: car.y,
-                            vx: -Math.cos(car.angle)*2 + (Math.random()-0.5), vy: -Math.sin(car.angle)*2 + (Math.random()-0.5),
-                            life: 20 + intensity*30, maxLife: 50, color: 'rgba(50,50,50,0.8)', size: 4 + intensity*8, type: 'smoke'
-                        });
-                    }
-                });
-
-                // Periodic Derby Commentary (Low Frequency)
-                if(this.raceFrame % 180 === 0 && !this.derbyOver) {
-                    this.setCommentary(this.getCommentLine('mid'));
-                }
-
-                this.currentRaceHorses.filter(c=>c.isDead).forEach(deadCar => {
-                    if(this.raceFrame % 2 === 0) {
-                        this.particles.push({ x: deadCar.x + (Math.random()-0.5)*10, y: deadCar.y + (Math.random()-0.5)*10,
-                            vx: 0, vy: -1 - Math.random(), life: 20, maxLife: 20, color: '#ff5252', size: 4 + Math.random()*4, type: 'fire' });
-                        this.particles.push({ x: deadCar.x, y: deadCar.y, vx: (Math.random()-0.5), vy: -2 - Math.random()*2,
-                            life: 40, maxLife: 40, color: 'rgba(30,30,30,0.9)', size: 8 + Math.random()*8, type: 'smoke' });
-                    }
-                });
-            }
-
-            killCar(car) {
-                car.hp = 0; car.isDead = true; car.finished = true; this.deadCount++;
-                car.finishRank = 6 - this.deadCount; 
-                this.setCommentary(this.getCommentLine('kill'));
-
-                for(let p=0; p<30; p++) {
-                    this.particles.push({
-                        x: car.x, y: car.y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12,
-                        life: 20 + Math.random()*20, maxLife: 40, color: Math.random()>0.5?'#ff9800':'#ff5252', size: 4+Math.random()*6, type: 'fire'
-                    });
-                }
-            }
-
-            // --- AD SYSTEM ---
-            playSchlectorAd() {
-                this.switchScreen('screen-ad');
-                this.adRenderer.start();
-            }
-            
-            finishRace(fromAd = false) {
-                if (!fromAd) {
-                     if (this.activeTrack === 'vibe') this.vibeRaceCount++;
-                     if (this.activeTrack === 'derby') this.derbyRaceCount++;
-                     
-                     if (this.activeTrack === 'vibe' && this.vibeRaceCount % 5 === 0) {
-                         this.playSchlectorAd(); return;
-                     }
-                     if (this.activeTrack === 'derby' && this.derbyRaceCount % 5 === 0) {
-                         this.playSchlectorAd(); return;
-                     }
-                }
-
-                this.state = 'RESULTS';
-                let results = [...this.currentRaceHorses].sort((a,b) => a.finishRank - b.finishRank);
-                const list = document.getElementById('results-list'); list.innerHTML = '';
-                let winnings = 0;
-
-                if(this.activeRig && this.activeRig.type === 'DIVE') {
-                    const target = results.find(h => h.id === this.activeRig.horseId);
-                    if(target.finishRank > 1) { 
-                        const diveBonus = Math.floor(this.wallet * 0.10); this.wallet += diveBonus;
-                        this.showModal(`Syndicate Payout: $${diveBonus.toLocaleString()} for the dive.`);
-                    } else { this.showModal(`The target won! Syndicate is furious.`); }
-                }
-
-                const syn = this.currentSyndicate;
-                const rosterSize = this.activeTrack === 'derby' ? 20 : 30;
-                const hasFullOwnership = syn.partneredHorses.size === rosterSize;
-
-                results.forEach(h => {
-                    let bet = this.bets[h.id] || 0; let payout = 0; let pText = '', pClass = '';
-                    if (h.finishRank === 1 && bet > 0) {
-                        payout = Math.floor(bet * h.odds);
-                        if(syn.partneredHorses.has(h.id)) payout = Math.floor(payout * 1.2);
-                        if(hasFullOwnership) payout = Math.floor(payout * 1.5);
-                        winnings += payout;
-                        pText = `+$${payout.toLocaleString()}`; pClass = 'color: #69f0ae; font-weight:bold;';
-                    } else if (bet > 0) { pText = `-$${bet.toLocaleString()}`; pClass = 'color: #ff5252; font-weight:bold;'; }
-                    const item = document.createElement('div');
-                    item.className = `result-item ${h.finishRank === 1 ? 'winner' : ''}`;
-                    item.innerHTML = `<div style="display:flex; align-items:center;"><div class="rank-badge">${h.finishRank}</div><div><div class="horse-name" style="color:${h.finishRank===1?'#FFD700':'#fff'}">${h.name} ${syn.partneredHorses.has(h.id) ? '🤝' : ''}</div><div style="font-size:0.75rem; color:#aaa;">${h.odds}x</div></div></div><div style="${pClass} font-size:1.1rem;">${pText}</div>`;
-                    list.appendChild(item);
-                });
-
-                this.wallet += winnings; this.updateUI(); this.switchScreen('screen-results');
-                if (this.wallet <= 0) setTimeout(() => this.gameOver(true), 2000);
-            }
-
-            // --- Drawing ---
-            drawRace() {
-                if (this.activeTrack === 'neon') this.drawNeonRace();
-                else if (this.activeTrack === 'ruins') this.drawRuinsRace();
-                else if (this.activeTrack === 'derby') this.drawDerbyRace();
-                else this.drawVibeRace(); 
-            }
-
-            drawVibeRace() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height;
-                const laneH = h / 8; const scale = w / 800; const trackEnd = w - (40 * scale); 
-                if(this.activeTrack === 'maya') ctx.fillStyle = '#2e3b2f'; else ctx.fillStyle = '#1b261b';
-                ctx.fillRect(0,0,w,h); ctx.fillStyle = '#fff'; ctx.fillRect(trackEnd, 0, 4 * scale, h); 
-                this.currentRaceHorses.forEach((horse, i) => {
-                    let y = i * laneH;
-                    ctx.fillStyle = 'rgba(62, 39, 35, 0.4)'; ctx.fillRect(0, y + (4*scale), w, laneH - (8*scale));
-                    let progress = horse.currentDistance / this.raceDistance;
-                    let x = (20 * scale) + (progress * (trackEnd - (60 * scale)));
-                    ctx.fillStyle = horse.raceColor; ctx.beginPath();
-                    ctx.ellipse(x, y + laneH/2, 14*scale, 8*scale, 0, 0, Math.PI*2); ctx.fill();
-                    ctx.font = `${20 * scale}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    let bounce = (horse.finished) ? 0 : Math.sin(this.raceFrame * 0.5) * (2*scale);
-                    let icon = '🏇'; if(this.activeTrack === 'maya') icon = '🦙';
-                    ctx.fillText(icon, x, y + laneH/2 - (5*scale) + bounce);
-                });
-            }
-
-            drawNeonRace() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height;
-                const cx = w / 2; const cy = h / 2; const padding = 20;
-                let outerRadiusX = (w / 2) - padding; let outerRadiusY = (h / 2) - padding;
-                if (outerRadiusY > outerRadiusX * 0.7) outerRadiusY = outerRadiusX * 0.7; 
-                const laneWidth = Math.min(w, h) / 25; 
-
-                ctx.fillStyle = '#050510'; ctx.fillRect(0, 0, w, h);
-                ctx.lineWidth = 1;
-                for(let i=0; i<9; i++) {
-                    let rX = outerRadiusX - (i * laneWidth); let rY = outerRadiusY - (i * laneWidth);
-                    if (rX < 0) rX = 0; if (rY < 0) rY = 0;
-                    ctx.beginPath(); ctx.ellipse(cx, cy, rX, rY, 0, 0, Math.PI * 2);
-                    ctx.strokeStyle = 'rgba(0, 243, 255, 0.15)'; ctx.stroke();
-                }
-                ctx.beginPath(); ctx.moveTo(cx, cy - outerRadiusY); ctx.lineTo(cx, cy - (outerRadiusY - 8*laneWidth));
-                ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-
-                this.currentRaceHorses.forEach((horse, i) => {
-                    let rX = outerRadiusX - (horse.lane * laneWidth) - (laneWidth/2);
-                    let rY = outerRadiusY - (horse.lane * laneWidth) - (laneWidth/2);
-                    if (rX < 0) rX = 0; if (rY < 0) rY = 0;
-                    let pct = horse.currentDistance / this.raceDistance;
-                    let angle = -Math.PI/2 + (pct * Math.PI * 6); 
-                    let x = cx + Math.cos(angle) * rX; let y = cy + Math.sin(angle) * rY;
-                    ctx.shadowBlur = 10; ctx.shadowColor = horse.raceColor;
-                    ctx.fillStyle = horse.raceColor;
-                    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2); ctx.fill();
-                    ctx.shadowBlur = 0;
-                });
-            }
-
-            drawRuinsRace() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height;
-                const cx = w / 2; const cy = h / 2; const padding = 20;
-                let outerRadiusX = (w / 2) - padding; let outerRadiusY = (h / 2) - padding;
-                if (outerRadiusY > outerRadiusX * 0.7) outerRadiusY = outerRadiusX * 0.7; 
-                const laneWidth = Math.min(w, h) / 15; 
-
-                ctx.fillStyle = '#5d4037'; ctx.fillRect(0, 0, w, h);
-                ctx.lineWidth = 2;
-                for(let i=0; i<6; i++) {
-                    let rX = outerRadiusX - (i * laneWidth); let rY = outerRadiusY - (i * laneWidth);
-                    if (rX < 0) rX = 0; if (rY < 0) rY = 0;
-                    ctx.beginPath(); ctx.ellipse(cx, cy, rX, rY, 0, 0, Math.PI * 2);
-                    ctx.strokeStyle = '#8d6e63'; ctx.stroke();
-                }
-                ctx.beginPath(); ctx.moveTo(cx, cy - outerRadiusY); ctx.lineTo(cx, cy - (outerRadiusY - 5*laneWidth));
-                ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-
-                this.currentRaceHorses.forEach((horse, i) => {
-                    let rX = outerRadiusX - (horse.lane * laneWidth) - (laneWidth/2);
-                    let rY = outerRadiusY - (horse.lane * laneWidth) - (laneWidth/2);
-                    if (rX < 0) rX = 0; if (rY < 0) rY = 0;
-                    let pct = horse.currentDistance / this.raceDistance;
-                    let angle = -Math.PI/2 + (pct * Math.PI * 6); 
-                    let x = cx + Math.cos(angle) * rX; let y = cy + Math.sin(angle) * rY;
-                    
-                    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-                    ctx.fillStyle = "#8d6e63"; ctx.fillRect(-12, -6, 12, 12); ctx.restore();
-                    ctx.fillStyle = horse.raceColor; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI*2); ctx.fill();
-                });
-            }
-
-            drawDerbyRace() {
-                const ctx = this.ctx; const w = this.canvas.width; const h = this.canvas.height;
-                const cx = w / 2; const cy = h / 2;
-
-                ctx.fillStyle = '#4e342e'; ctx.fillRect(0,0,w,h); 
-                
-                // Track Debris
-                this.particles.filter(p=>p.type==='panel').forEach(p => {
-                    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
-                    ctx.fillStyle = p.color; ctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2);
-                    ctx.restore();
-                });
-
-                // Arena cross
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-                ctx.fillRect(cx - 15, cy - 80, 30, 160);
-                ctx.fillRect(cx - 70, cy - 30, 140, 30);
-                
-                // Sponsor
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-                ctx.font = 'bold 36px Impact, sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText("JESUS JAM", cx, cy + 110);
-                ctx.font = '14px Arial'; ctx.fillText("Sponsored by Schlector Lite™", cx, cy + 135);
-
-                // Cars
-                this.currentRaceHorses.forEach(car => {
-                    ctx.save();
-                    ctx.translate(car.x, car.y);
-                    ctx.rotate(car.angle);
-
-                    if (car.isDead) {
-                        ctx.fillStyle = '#111'; ctx.fillRect(-12, -7, 24, 14);
-                    } else {
-                        ctx.fillStyle = car.raceColor;
-                        ctx.fillRect(-12, -7, 24, 14);
-                        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(4, -5, 4, 10);
-                        
-                        if(car.upgrades.weapon) {
-                            ctx.fillStyle = '#999';
-                            ctx.beginPath(); ctx.moveTo(12, -7); ctx.lineTo(18, -4); ctx.lineTo(12, -1); ctx.fill(); 
-                            ctx.beginPath(); ctx.moveTo(12, 7); ctx.lineTo(18, 4); ctx.lineTo(12, 1); ctx.fill(); 
-                        }
-
-                        if(car.stunTimer > 0) {
-                            ctx.fillStyle = '#FFD700';
-                            ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI*2);
-                            ctx.strokeStyle = 'rgba(255, 215, 0, 0.5)'; ctx.lineWidth = 2; ctx.stroke();
-                        }
-                    }
-                    ctx.restore();
-
-                    // HP Bar
-                    if(!car.isDead && !this.derbyOver) {
-                        ctx.fillStyle = '#000'; ctx.fillRect(car.x - 10, car.y - 15, 20, 4);
-                        ctx.fillStyle = '#69f0ae';
-                        if(car.hp < car.maxHp * 0.3) ctx.fillStyle = '#ff5252';
-                        ctx.fillRect(car.x - 10, car.y - 15, 20 * (car.hp/car.maxHp), 4);
-                    }
-                });
-
-                // Smoke and Fire
-                this.particles.filter(p=>p.type!=='panel').forEach(p => {
-                    ctx.fillStyle = p.color;
-                    if(p.type === 'smoke') {
-                        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-                        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
-                        ctx.globalAlpha = 1.0;
-                    } else {
-                        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.life/p.maxLife), 0, Math.PI*2); ctx.fill();
-                    }
-                });
-
-                // Floating Text
-                this.floatingTexts.forEach((ft, i) => {
-                    ctx.fillStyle = ft.color; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
-                    ctx.fillText(ft.text, ft.x, ft.y);
-                    ft.y -= 1; ft.life--;
-                    if(ft.life <= 0) this.floatingTexts.splice(i, 1);
-                });
-            }
-
-            nextRace() { if(this.checkPartnership()) return; this.setupRace(); }
-            gameOver(broke) { if(broke) this.switchScreen('screen-gameover'); else location.reload(); }
-            openInventory() { this.switchScreen('screen-inventory'); this.renderInventory(); }
-            startMassages() { this.switchScreen('screen-arrested'); }
-            restartGame() { location.reload(); }
-            showModal(text) { document.getElementById('modal-msg').innerText = text; document.getElementById('modal-overlay').classList.add('active'); }
-            closeModal() { document.getElementById('modal-overlay').classList.remove('active'); }
-            switchScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
-            
-            renderInventory() {
-                const list = document.getElementById('inventory-list'); list.innerHTML = '';
-                const activeItems = this.inventory.items.filter(i => !i.sold);
-                if(activeItems.length===0) { this.switchScreen('screen-street'); return; }
-                activeItems.forEach(item => {
-                    const el = document.createElement('div'); el.className = 'inv-item';
-                    let btn = `<button class="btn btn-sm" onclick="game.sellItem('${item.id}')">Sell $${item.value}</button>`;
-                    if(item.value===0) btn = `<button class="btn btn-sm" onclick="game.processWorthlessItem()">Sell</button>`;
-                    el.innerHTML = `<div class="inv-header"><div class="inv-name">${item.icon} ${item.name}</div><div class="inv-val">$${item.value}</div></div><div class="inv-actions">${btn}</div>`;
-                    list.appendChild(el);
-                });
-            }
-            sellItem(id) { const i=this.inventory.items.find(x=>x.id===id); i.sold=true; this.wallet+=i.value; this.updateUI(); this.setupRace(); }
-            processWorthlessItem() { this.showModal("It's trash. Like your betting strategy."); this.renderInventory(); }
+        const syndLine = synd.hasAny ? `Syndication: YES (${synd.details.join(', ')})` : `Syndication: NO`;
+        const body =
+          `Wallet: ${this.money(this.wallet)}\n` +
+          `${syndLine}\n\n` +
+          `Milestones:\n` +
+          `• Time Machine: ${this.story.timeMachineUnlocked ? 'UNLOCKED' : 'LOCKED'} (needs $100,000,000 + Syndication)\n` +
+          `• Era Choice: ${this.story.eraChoiceMade ? (this.story.chosenEra.toUpperCase()) : 'NOT CHOSEN'}\n` +
+          `• Sun God Speedway: ${this.story.sunUnlocked ? 'UNLOCKED' : 'LOCKED'} (needs $100,000,000,000 + Syndication)\n` +
+          `• Next Mode: ${this.story.finalUnlocked ? 'UNLOCKED' : 'LOCKED'} (needs $100,000,000,000,000 + Syndication)\n`;
+
+        this.openModal('Story Hub', body, actions.length ? actions : [{
+          label: 'OK',
+          className: 'bg-slate-800 hover:bg-slate-700',
+          onClick: () => this.closeModal()
+        }]);
+      }
+
+      // ---------- Menu rendering ----------
+      renderTrackMenu() {
+        // build cards (locked show requirements)
+        this.elTrackGrid.innerHTML = '';
+
+        // in story, show a Time Machine “card” once available
+        if (this.mode === 'STORY' && this.story.timeMachineUnlocked) {
+          const tm = document.createElement('div');
+          tm.className = 'p-4 rounded-2xl bg-indigo-900/50 card';
+          tm.innerHTML = `
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="title-font text-xl">Time Machine</div>
+                <div class="text-slate-300 text-sm mt-1">${this.story.eraChoiceMade ? 'Era chosen: ' + this.story.chosenEra.toUpperCase() : 'Choose Past or Future.'}</div>
+              </div>
+              <div class="text-xs text-indigo-200 font-semibold">STORY</div>
+            </div>
+            <button class="btn w-full mt-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-3 font-semibold">
+              Open
+            </button>
+          `;
+          tm.querySelector('button').onclick = () => this.showStoryHub();
+          this.elTrackGrid.appendChild(tm);
         }
 
-        window.game = new Game();
-    </script>
+        // tracks
+        this.tracks.forEach(t => {
+          const unlocked = this.isUnlocked(t.id);
+          const card = document.createElement('div');
+          card.className = `p-4 rounded-2xl ${t.color} card ${unlocked ? '' : 'locked'}`;
+
+          let lockText = '';
+          if (!unlocked && this.mode === 'STORY') {
+            lockText = this.getLockReason(t.id);
+          }
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <div class="title-font text-xl">${t.name}</div>
+                <div class="text-slate-100/80 text-sm mt-1">${t.desc}</div>
+                ${unlocked ? '' : `<div class="mt-2 text-xs text-slate-200/90 whitespace-pre-line">${lockText}</div>`}
+              </div>
+              <div class="text-xs font-semibold px-2 py-1 rounded-lg bg-black/20">${unlocked ? 'OPEN' : 'LOCKED'}</div>
+            </div>
+            <button class="btn w-full mt-3 rounded-xl bg-black/25 hover:bg-black/30 px-4 py-3 font-semibold">
+              ${unlocked ? 'Enter' : 'View Requirements'}
+            </button>
+          `;
+
+          card.querySelector('button').onclick = () => {
+            if (unlocked) this.selectTrack(t.id);
+            else this.openModal('Locked Track', lockText || 'Progress further in Story Mode.');
+          };
+
+          // hide tracks in story until unlocked? (you asked “locked tracks shouldn’t be accessible, but should show up in the menu”)
+          // so we DO show them but locked.
+          this.elTrackGrid.appendChild(card);
+        });
+      }
+
+      getLockReason(trackId) {
+        // story gating based on your narrative
+        const synd = this.syndicationStatus().hasAny;
+        const w = this.wallet;
+
+        // Starting unlock is handled by story start set
+        if (trackId === 'neon' || trackId === 'ruins') {
+          if (!synd || w < 100000000) {
+            return `Requires:\n• Syndication (100% roster ownership)\n• ${this.money(100000000)}\n\nUnlock via the Time Machine in the Story Hub.`;
+          }
+          if (!this.story.eraChoiceMade) {
+            return `Available once you open the Time Machine.\n\nGo to Story Hub → choose Past or Future.`;
+          }
+          return `Locked until chosen / unlocked via the Time Machine.`;
+        }
+
+        if (trackId === 'sun') {
+          if (!this.story.eraChoiceMade) {
+            return `Requires:\n• Choose an era first (Past or Future)\n• Then reach ${this.money(100000000000)} + Syndication`;
+          }
+          if (!synd || w < 100000000000) {
+            return `Requires:\n• Syndication (100% roster ownership)\n• ${this.money(100000000000)}\n\nIf you chose FUTURE: Time Machine jump.\nIf you chose PAST: buy the boat and escape.`;
+          }
+          return `Unlocked automatically once you meet the conditions.`;
+        }
+
+        // jesus/vibe might be locked if not the chosen starter
+        if (!this.story.unlocked.has(trackId)) {
+          return `Not your starting circuit.\n\nEarn Syndication and grow your empire to unlock the multiverse.`;
+        }
+
+        return `Progress further in Story Mode.`;
+      }
+
+      // ---------- Track gameplay ----------
+      selectTrack(trackId) {
+        // story lock check
+        if (this.mode === 'STORY' && !this.isUnlocked(trackId)) {
+          this.openModal('Locked', this.getLockReason(trackId));
+          return;
+        }
+
+        this.currentTrackId = trackId;
+        const t = this.getTrack(trackId);
+
+        this.elTrackTitle.textContent = t.name;
+        this.elTrackDesc.textContent = t.desc;
+
+        this.updateOwnerStatusUI();
+        this.elBet.textContent = this.money(0);
+        this.elDistance.textContent = '0m';
+        this.elRaceLog.textContent = '';
+        this.hideFinish();
+
+        this.showScreen('game');
+      }
+
+      updateOwnerStatusUI() {
+        if (!this.currentTrackId) return;
+        const t = this.getTrack(this.currentTrackId);
+        const ownedCount = this.ownership[this.currentTrackId].filter(Boolean).length;
+        const full = ownedCount === t.roster;
+        this.elOwnerStatus.textContent = full ? 'SYNDICATE OWNER (+50% BONUS ACTIVE)' : `Partnered: ${ownedCount}/${t.roster}`;
+      }
+
+      runRace() {
+        if (!this.currentTrackId) return;
+        const t = this.getTrack(this.currentTrackId);
+
+        // simple bet model
+        const baseBet = Math.max(100, Math.min(this.wallet, Math.floor(this.wallet * 0.05)));
+        const ownedCount = this.ownership[this.currentTrackId].filter(Boolean).length;
+        const fullOwner = ownedCount === t.roster;
+
+        const bonus = fullOwner ? 1.5 : 1.0;
+
+        // race outcome
+        const winChance = 0.48 + (ownedCount * 0.04); // more partnerships slightly help
+        const roll = Math.random();
+
+        const distance = 800 + Math.floor(Math.random() * 700);
+        this.elDistance.textContent = `${distance}m`;
+        this.elBet.textContent = this.money(baseBet);
+
+        let log = `Track: ${t.name}\nBet: ${this.money(baseBet)}\n`;
+        log += `Partnerships: ${ownedCount}/${t.roster}${fullOwner ? ' (SYNDICATE)' : ''}\n\n`;
+
+        if (roll < winChance) {
+          const payout = Math.floor(baseBet * (1.2 + Math.random() * 1.8) * bonus);
+          this.wallet += payout;
+          log += `WIN.\nPayout: ${this.money(payout)}${fullOwner ? ' (Syndicate bonus applied)' : ''}\n`;
+          this.showFinish(`WIN\n\nPayout: ${this.money(payout)}\nWallet: ${this.money(this.wallet)}`);
+        } else {
+          const loss = baseBet;
+          this.wallet = Math.max(0, this.wallet - loss);
+          log += `LOSS.\nLost: ${this.money(loss)}\n`;
+          this.showFinish(`LOSS\n\nLost: ${this.money(loss)}\nWallet: ${this.money(this.wallet)}`);
+        }
+
+        this.elRaceLog.textContent = log;
+        this.updateWalletUI();
+
+        // check story progression
+        this.updateStoryProgress();
+        this.updateStoryUI();
+        this.renderTrackMenu();
+      }
+
+      showFinish(text) {
+        this.elFinishWrap.classList.remove('hidden');
+        this.elFinishLog.textContent = text;
+      }
+
+      // ---------- Stable ----------
+      renderStable() {
+        this.elStableList.innerHTML = '';
+
+        this.tracks.forEach(t => {
+          // In story, allow stable management for tracks you have unlocked only (cleaner)
+          if (this.mode === 'STORY' && !this.isUnlocked(t.id)) {
+            // show as locked panel but no toggles
+            const card = document.createElement('div');
+            card.className = 'p-4 rounded-2xl bg-slate-800/40 card locked';
+            card.innerHTML = `
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="font-semibold">${t.name}</div>
+                  <div class="text-xs text-slate-400 mt-1">Locked in Story Mode.</div>
+                </div>
+                <div class="text-xs font-semibold px-2 py-1 rounded-lg bg-black/20">LOCKED</div>
+              </div>
+            `;
+            this.elStableList.appendChild(card);
+            return;
+          }
+
+          const owned = this.ownership[t.id];
+          const ownedCount = owned.filter(Boolean).length;
+          const full = ownedCount === t.roster;
+
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-2xl bg-slate-800/40 card';
+
+          // cost model: buy partnership slots
+          const slotCost = (idx) => {
+            const base = (t.type === 'car') ? 150000 : 100000;
+            return base * (idx + 1);
+          };
+
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-5 gap-2 mt-3';
+
+          for (let i = 0; i < t.roster; i++) {
+            const btn = document.createElement('button');
+            const cost = slotCost(i);
+            const isOwned = owned[i];
+
+            btn.className = 'btn rounded-lg px-2 py-2 text-xs font-semibold ' + (isOwned ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-slate-700 hover:bg-slate-600');
+            btn.textContent = isOwned ? 'OWNED' : this.money(cost);
+
+            btn.onclick = () => {
+              if (isOwned) {
+                // allow sell
+                const refund = Math.floor(cost * 0.6);
+                owned[i] = false;
+                this.wallet += refund;
+                this.updateWalletUI();
+                this.renderStable();
+                this.updateStoryProgress();
+                this.updateStoryUI();
+                return;
+              }
+              if (this.wallet < cost) {
+                this.openModal('Not enough cash', `You need ${this.money(cost)}.\nWallet: ${this.money(this.wallet)}`);
+                return;
+              }
+              this.wallet -= cost;
+              owned[i] = true;
+
+              this.updateWalletUI();
+              this.renderStable();
+
+              // notify syndication
+              const nowOwnedCount = owned.filter(Boolean).length;
+              if (nowOwnedCount === t.roster) {
+                this.openModal('SYNDICATION EARNED', `You now own 100% of ${t.name}.\n\nSyndicate bonus is active on this track.`);
+              }
+
+              this.updateStoryProgress();
+              this.updateStoryUI();
+            };
+
+            grid.appendChild(btn);
+          }
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <div class="font-semibold">${t.name}</div>
+                <div class="text-xs text-slate-400 mt-1">${t.desc}</div>
+              </div>
+              <div class="text-xs font-semibold px-2 py-1 rounded-lg bg-black/20">${full ? 'SYNDICATE' : `${ownedCount}/${t.roster}`}</div>
+            </div>
+            <div class="text-xs text-slate-300 mt-2">
+              Tap a slot to buy partnership. Tap OWNED to sell (60% refund).
+            </div>
+          `;
+          card.appendChild(grid);
+
+          this.elStableList.appendChild(card);
+        });
+      }
+    }
+
+    // boot
+    const game = new DerbyTycoonGame();
+    window.game = game;
+  </script>
 </body>
 </html>
-
